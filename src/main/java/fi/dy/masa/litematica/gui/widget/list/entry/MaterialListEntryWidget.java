@@ -25,7 +25,7 @@ public class MaterialListEntryWidget extends BaseDataListEntryWidget<MaterialLis
 {
     public static final DataColumn<MaterialListEntry> ITEM_COLUMN =
             new DataColumn<>("litematica.label.material_list.column.item",
-                             Comparator.comparing((e) -> e.getStack().getDisplayName()));
+                             Comparator.comparing(MaterialListEntry::getDisplayName));
 
     public static final DataColumn<MaterialListEntry> TOTAL_COUNT_COLUMN =
             new DataColumn<>("litematica.label.material_list.column.total",
@@ -64,7 +64,8 @@ public class MaterialListEntryWidget extends BaseDataListEntryWidget<MaterialLis
         this.materialList = materialList;
         this.ignoreButton = GenericButton.create(18, "litematica.button.material_list.ignore", this::ignoreEntry);
         this.itemWidget = new ItemStackWidget(data.getStack());
-        this.hoverInfoWidget = new MaterialListEntryHoverInfoWidget(data.getStack(), data.getTotalCount(), data.getMissingCount());
+        this.hoverInfoWidget = new MaterialListEntryHoverInfoWidget(data.getStack(), data.getDisplayName(),
+                                                                    data.getTotalCount(), data.getMissingCount());
 
         long multiplier = materialList.getMultiplier();
         long totalCount = data.getTotalCount() * multiplier;
@@ -81,7 +82,7 @@ public class MaterialListEntryWidget extends BaseDataListEntryWidget<MaterialLis
         this.missingText = StyledTextLine.of(String.valueOf(data.getMissingCount()), TextStyle.normal(missingColor));
         this.availableText = StyledTextLine.of(String.valueOf(data.getAvailableCount()), TextStyle.normal(availableColor));
 
-        this.setText(StyledTextLine.of(data.getStack().getDisplayName()));
+        this.setText(StyledTextLine.raw(data.getDisplayName()));
         this.getTextOffset().setXOffset(22);
 
         this.getBackgroundRenderer().getNormalSettings().setColor(this.isOdd ? 0x80101010 : 0x80202020);
@@ -139,7 +140,7 @@ public class MaterialListEntryWidget extends BaseDataListEntryWidget<MaterialLis
 
             for (MaterialListEntry entry : dataListWidget.getNonFilteredDataList())
             {
-                nameColumnLength = Math.max(nameColumnLength, StringUtils.getStringWidth(entry.getStack().getDisplayName()));
+                nameColumnLength = Math.max(nameColumnLength, StringUtils.getStringWidth(entry.getDisplayName()));
             }
 
             int extra = 24; // leave space for the sort direction icon and padding

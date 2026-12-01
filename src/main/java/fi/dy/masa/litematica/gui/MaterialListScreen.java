@@ -29,7 +29,6 @@ import fi.dy.masa.litematica.materials.MaterialListAreaAnalyzer;
 import fi.dy.masa.litematica.materials.MaterialListBase;
 import fi.dy.masa.litematica.materials.MaterialListEntry;
 import fi.dy.masa.litematica.materials.MaterialListHudRenderer;
-import fi.dy.masa.litematica.materials.MaterialListUtils;
 import fi.dy.masa.litematica.render.infohud.InfoHud;
 import fi.dy.masa.litematica.util.BlockInfoListType;
 
@@ -79,7 +78,7 @@ public class MaterialListScreen extends BaseListScreen<DataListWidget<MaterialLi
         this.exportButton.translateAndAddHoverString("litematica.hover.button.material_list.export_shift_for_csv");
         this.multiplierEditor.getTextField().translateAndAddHoverString("litematica.hover.material_list.multiplier");
 
-        MaterialListUtils.updateAvailableCounts(this.materialList.getAllMaterials(), this.mc.player);
+        this.materialList.updateAvailableCounts(this.mc.player);
 
         // Remember the last opened material list, for the hotkey
         if (DataManager.getMaterialList() == null)
@@ -147,7 +146,7 @@ public class MaterialListScreen extends BaseListScreen<DataListWidget<MaterialLi
         listWidget.getBackgroundRenderer().getNormalSettings().setEnabledAndColor(true, 0x80101010);
         listWidget.addDefaultSearchBar();
         listWidget.setHeaderWidgetFactory(this::createListHeaderWidget);
-        listWidget.setEntryFilterStringFunction((e) -> Collections.singletonList(e.getStack().getDisplayName()));
+        listWidget.setEntryFilterStringFunction((e) -> Collections.singletonList(e.getDisplayName()));
         listWidget.setDataListEntryWidgetFactory((d, cd) -> new MaterialListEntryWidget(d, cd, this.materialList));
         listWidget.setWidgetInitializer(new MaterialListEntryWidget.WidgetInitializer());
 

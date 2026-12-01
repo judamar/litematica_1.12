@@ -73,7 +73,7 @@ public class MaterialListHudRenderer implements IInfoHudRenderer
 
         if (currentTime - this.lastUpdateTime > refreshInterval && this.mc.player != null)
         {
-            MaterialListUtils.updateAvailableCounts(this.materialList.getAllMaterials(), this.mc.player);
+            this.materialList.updateAvailableCounts(this.mc.player);
             List<MaterialListEntry> list = this.materialList.getMissingMaterials(true);
             list.sort(this.sorter);
             this.lastUpdateTime = currentTime;
@@ -117,7 +117,7 @@ public class MaterialListHudRenderer implements IInfoHudRenderer
         for (int i = 0; i < size; ++i)
         {
             MaterialListEntry entry = list.get(i);
-            maxTextLength = Math.max(maxTextLength, font.getStringWidth(entry.getStack().getDisplayName()));
+            maxTextLength = Math.max(maxTextLength, font.getStringWidth(entry.getDisplayName()));
             long multiplier = this.materialList.getMultiplier();
             long count = multiplier == 1L ? entry.getMissingCount() - entry.getAvailableCount() : entry.getTotalCount();
             count *= multiplier;
@@ -156,7 +156,7 @@ public class MaterialListHudRenderer implements IInfoHudRenderer
                                              0, maxLineLength + bgMargin * 2, contentHeight + bgMargin, bgColor);
         }
 
-        String title = StringUtils.translate("litematica.title.hud.material_list");
+        String title = this.materialList.getHudTitle();
 
         if (useShadow)
         {
@@ -175,7 +175,7 @@ public class MaterialListHudRenderer implements IInfoHudRenderer
         for (int i = 0; i < size; ++i)
         {
             MaterialListEntry entry = list.get(i);
-            String text = entry.getStack().getDisplayName();
+            String text = entry.getDisplayName();
             long multiplier = this.materialList.getMultiplier();
             long count = multiplier == 1L ? entry.getMissingCount() - entry.getAvailableCount() : entry.getTotalCount();
             count *= multiplier;

@@ -17,7 +17,7 @@ public class MaterialListSorter implements Comparator<MaterialListEntry>
     {
         boolean reverse = this.materialList.getSortInReverse();
         SortCriteria sortCriteria = this.materialList.getSortCriteria();
-        int nameCompare = entry1.getStack().getDisplayName().compareTo(entry2.getStack().getDisplayName());
+        int nameCompare = entry1.getDisplayName().compareTo(entry2.getDisplayName());
 
         if (sortCriteria == SortCriteria.COUNT_TOTAL)
         {

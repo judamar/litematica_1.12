@@ -8,9 +8,11 @@ import javax.annotation.Nullable;
 import com.google.common.collect.ImmutableList;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.util.math.MathHelper;
 import fi.dy.masa.malilib.config.value.BaseOptionListConfigValue;
 import fi.dy.masa.malilib.listener.TaskCompletionListener;
+import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.data.json.JsonUtils;
 import fi.dy.masa.malilib.util.datadump.DataDump;
 import fi.dy.masa.litematica.util.BlockInfoListType;
@@ -35,6 +37,16 @@ public abstract class MaterialListBase implements IMaterialList
     public abstract String getName();
 
     public abstract String getTitle();
+
+    public String getHudTitle()
+    {
+        return StringUtils.translate("litematica.title.hud.material_list");
+    }
+
+    public void updateAvailableCounts(EntityPlayer player)
+    {
+        MaterialListUtils.updateAvailableCounts(this.materialListAll, player);
+    }
 
     public boolean supportsRenderLayers()
     {
@@ -263,7 +275,7 @@ public abstract class MaterialListBase implements IMaterialList
             long missing = multiplier > 1L ? total : entry.getMissingCount();
             long available = entry.getAvailableCount();
 
-            dump.addData(entry.getStack().getDisplayName(),
+            dump.addData(entry.getDisplayName(),
                          String.valueOf(total),
                          String.valueOf(missing),
                          String.valueOf(available));

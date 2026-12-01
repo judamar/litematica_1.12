@@ -15,7 +15,7 @@ public class MaterialListEntryHoverInfoWidget extends ContainerWidget
     protected final LabelWidget itemNameLabel;
     protected final LabelWidget itemCountsLabel;
 
-    public MaterialListEntryHoverInfoWidget(ItemStack stack, long totalCount, long missingCount)
+    public MaterialListEntryHoverInfoWidget(ItemStack stack, String displayName, long totalCount, long missingCount)
     {
         super(-1, 54);
 
@@ -29,7 +29,7 @@ public class MaterialListEntryHoverInfoWidget extends ContainerWidget
         this.itemWidget.setPosition(this.headerLabel.getWidth() + 16, 4);
 
         this.itemNameLabel = new LabelWidget();
-        this.itemNameLabel.setLabelStyledTextLines(StyledTextLine.of(stack.getDisplayName()));
+        this.itemNameLabel.setLabelStyledTextLines(StyledTextLine.raw(displayName));
         this.itemNameLabel.setPosition(this.itemWidget.getRight() + 4, 8);
 
         int maxStackSize = stack.getMaxStackSize();

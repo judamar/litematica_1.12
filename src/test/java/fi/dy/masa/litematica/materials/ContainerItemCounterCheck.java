@@ -3,6 +3,7 @@ package fi.dy.masa.litematica.materials;
 import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import com.google.common.collect.ImmutableList;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
@@ -45,6 +46,8 @@ public class ContainerItemCounterCheck
         inputTagIsUnchanged();
         inventoryUsesSameKeys();
         schematicBoundsAndRegions();
+        entryIdentityKeepsVariants();
+        normalEntryKeyIsUnchanged();
 
         System.out.println("Container item checks passed");
     }
@@ -165,6 +168,28 @@ public class ContainerItemCounterCheck
         assertCount(ContainerItemCounter.countSchematic(schematic, ImmutableList.of("a", "missing")), new ItemStack(Items.STICK), 7);
         assertCount(ContainerItemCounter.countSchematic(schematic, ImmutableList.of("a", "b")), new ItemStack(Items.STICK), 14);
         assert ContainerItemCounter.countSchematic(schematic, ImmutableList.of()).isEmpty();
+    }
+
+    private static void entryIdentityKeepsVariants()
+    {
+        MaterialListEntry normal = new MaterialListEntry(new ItemStack(Items.STICK), 3, 0, "same label");
+        MaterialListEntry renamed = new MaterialListEntry(named(new ItemStack(Items.STICK), "Filler"), 2, 1, "same label");
+
+        assert normal.equals(renamed) == false;
+        assert new HashSet<>(Collections.singleton(renamed)).contains(normal) == false;
+        assert renamed.equals(new MaterialListEntry(named(new ItemStack(Items.STICK), "Filler"), 9, 0, "other label"));
+        assert renamed.getTotalCount() == 2 && renamed.getMissingCount() == 2;
+        assert renamed.getCountMismatched() == 0 && renamed.getAvailableCount() == 1;
+        assert renamed.getDisplayName().equals("same label");
+    }
+
+    private static void normalEntryKeyIsUnchanged()
+    {
+        MaterialListEntry normal = new MaterialListEntry(new ItemStack(Items.STICK), 1, 1, 0, 0);
+        MaterialListEntry renamed = new MaterialListEntry(named(new ItemStack(Items.STICK), "Filler"), 1, 1, 0, 0);
+
+        assert normal.equals(renamed) && normal.hashCode() == renamed.hashCode();
+        assert renamed.getDisplayName().equals("Filler");
     }
 
     private static ISchematicRegion region(Vec3i size, Map<BlockPos, NBTTagCompound> blockEntities, NBTTagCompound entity)

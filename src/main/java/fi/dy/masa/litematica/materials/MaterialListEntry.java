@@ -6,6 +6,7 @@ import fi.dy.masa.malilib.util.data.ItemType;
 public class MaterialListEntry
 {
     private final ItemType item;
+    private final String displayName;
     private final long countTotal;
     private final long countMissing;
     private final long countMismatched;
@@ -14,10 +15,29 @@ public class MaterialListEntry
     public MaterialListEntry(ItemStack stack, long countTotal, long countMissing, long countMismatched, long countAvailable)
     {
         this.item = new ItemType(stack, false, false);
+        this.displayName = null;
         this.countTotal = countTotal;
         this.countMissing = countMissing;
         this.countMismatched = countMismatched;
         this.countAvailable = countAvailable;
+    }
+
+    /**
+     * Creates an entry that is only equal to other entries that have the same NBT
+     */
+    public MaterialListEntry(ItemStack stack, long countTotal, long countAvailable, String displayName)
+    {
+        this.item = new ItemType(stack, false, true);
+        this.displayName = displayName;
+        this.countTotal = countTotal;
+        this.countMissing = countTotal;
+        this.countMismatched = 0;
+        this.countAvailable = countAvailable;
+    }
+
+    public String getDisplayName()
+    {
+        return this.displayName != null ? this.displayName : this.getStack().getDisplayName();
     }
 
     public ItemType getItemType()
