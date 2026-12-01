@@ -27,6 +27,7 @@ import fi.dy.masa.litematica.gui.widget.list.entry.MaterialListEntryWidget;
 import fi.dy.masa.litematica.materials.MaterialCache;
 import fi.dy.masa.litematica.materials.MaterialListAreaAnalyzer;
 import fi.dy.masa.litematica.materials.MaterialListBase;
+import fi.dy.masa.litematica.materials.MaterialListContainers;
 import fi.dy.masa.litematica.materials.MaterialListEntry;
 import fi.dy.masa.litematica.materials.MaterialListHudRenderer;
 import fi.dy.masa.litematica.render.infohud.InfoHud;
@@ -80,8 +81,12 @@ public class MaterialListScreen extends BaseListScreen<DataListWidget<MaterialLi
 
         this.materialList.updateAvailableCounts(this.mc.player);
 
+        if (materialList instanceof MaterialListContainers)
+        {
+            this.scopeButton.setEnabled(false);
+        }
         // Remember the last opened material list, for the hotkey
-        if (DataManager.getMaterialList() == null)
+        else if (DataManager.getMaterialList() == null)
         {
             DataManager.setMaterialList(materialList);
         }
@@ -213,7 +218,8 @@ public class MaterialListScreen extends BaseListScreen<DataListWidget<MaterialLi
         boolean csv = BaseScreen.isShiftDown();
         Format format = csv ? Format.CSV : Format.ASCII;
         Path dir = DataManager.getDataBaseDirectory("material_lists");
-        Path file = DataDump.dumpDataToFile(dir, "material_list", csv ? ".csv" : ".txt",
+        String prefix = this.materialList instanceof MaterialListContainers ? "container_material_list" : "material_list";
+        Path file = DataDump.dumpDataToFile(dir, prefix, csv ? ".csv" : ".txt",
                                             this.materialList.getMaterialListDump(format).getLines());
 
         if (file != null)
@@ -248,7 +254,7 @@ public class MaterialListScreen extends BaseListScreen<DataListWidget<MaterialLi
         }
         else
         {
-            InfoHud.getInstance().removeInfoHudRenderersOfType(renderer.getClass(), true);
+            InfoHud.getInstance().removeInfoHudRenderer(renderer, true);
         }
     }
 

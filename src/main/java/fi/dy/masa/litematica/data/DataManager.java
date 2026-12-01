@@ -37,6 +37,7 @@ import fi.dy.masa.litematica.Reference;
 import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.gui.ConfigScreen;
 import fi.dy.masa.litematica.materials.MaterialListBase;
+import fi.dy.masa.litematica.materials.MaterialListContainers;
 import fi.dy.masa.litematica.materials.MaterialListHudRenderer;
 import fi.dy.masa.litematica.render.infohud.InfoHud;
 import fi.dy.masa.litematica.scheduler.TaskScheduler;
@@ -71,6 +72,8 @@ public class DataManager implements DirectoryCache
     private AreaSelectionSimple areaSimple = new AreaSelectionSimple(true);
     @Nullable
     private MaterialListBase materialList;
+    @Nullable
+    private MaterialListContainers containerMaterialList;
 
     private DataManager()
     {
@@ -129,8 +132,22 @@ public class DataManager implements DirectoryCache
 
     public static void setMaterialList(@Nullable MaterialListBase materialList)
     {
-        MaterialListBase old = getInstance().materialList;
+        removeOldMaterialListHud(getInstance().materialList, materialList);
+        getInstance().materialList = materialList;
+    }
 
+    /**
+     * The container material list is stored separately, so that it doesn't
+     * affect the normal material list, its hotkey or the slot highlights.
+     */
+    public static void setContainerMaterialList(@Nullable MaterialListContainers materialList)
+    {
+        removeOldMaterialListHud(getInstance().containerMaterialList, materialList);
+        getInstance().containerMaterialList = materialList;
+    }
+
+    private static void removeOldMaterialListHud(@Nullable MaterialListBase old, @Nullable MaterialListBase materialList)
+    {
         if (old != null && materialList != old)
         {
             MaterialListHudRenderer renderer = old.getHudRenderer();
@@ -141,8 +158,6 @@ public class DataManager implements DirectoryCache
                 InfoHud.getInstance().removeInfoHudRenderer(renderer, false);
             }
         }
-
-        getInstance().materialList = materialList;
     }
 
     public static ToolMode getToolMode()
@@ -201,6 +216,11 @@ public class DataManager implements DirectoryCache
         if (isLogout || (this.materialList != null && this.materialList.isForPlacement()))
         {
             setMaterialList(null);
+        }
+
+        if (isLogout || (this.containerMaterialList != null && this.containerMaterialList.isForPlacement()))
+        {
+            setContainerMaterialList(null);
         }
     }
 

@@ -20,15 +20,19 @@ public class SchematicBrowserScreen extends BaseSchematicBrowserScreen
 {
     protected final GenericButton loadButton;
     protected final GenericButton materialListButton;
+    protected final GenericButton containerMaterialListButton;
     protected final CheckBoxWidget createPlacementCheckbox;
 
     public SchematicBrowserScreen()
     {
-        super(10, 24, 20 + 170 + 2, 70, "schematic_browser");
+        super(10, 24, 20 + 170 + 2, 74, "schematic_browser");
 
         this.loadButton             = GenericButton.create("litematica.button.schematic_browser.load_schematic", this::loadSchematic);
         this.materialListButton     = GenericButton.create("litematica.button.misc.material_list", this::createMaterialList);
         this.materialListButton.translateAndAddHoverString("litematica.hover.button.schematic_browser.create_material_list");
+        this.containerMaterialListButton = GenericButton.create("litematica.button.misc.container_material_list", this::createContainerMaterialList);
+        this.containerMaterialListButton.translateAndAddHoverString("litematica.hover.button.container_material_list");
+        this.containerMaterialListButton.translateAndAddHoverString("litematica.hover.button.container_material_list.browser");
         this.createPlacementCheckbox = new CheckBoxWidget("litematica.checkmark.schematic_browser.create_placement",
                                                           "litematica.hover.schematic_browser.create_placement");
         this.createPlacementCheckbox.setBooleanStorage(Configs.Internal.CREATE_PLACEMENT_ON_LOAD);
@@ -45,6 +49,7 @@ public class SchematicBrowserScreen extends BaseSchematicBrowserScreen
         this.addWidget(this.loadButton);
         this.addWidget(this.mainMenuScreenButton);
         this.addWidget(this.materialListButton);
+        this.addWidget(this.containerMaterialListButton);
     }
 
     @Override
@@ -59,6 +64,10 @@ public class SchematicBrowserScreen extends BaseSchematicBrowserScreen
 
         this.mainMenuScreenButton.setRight(this.getRight() - 10);
         this.mainMenuScreenButton.setY(this.loadButton.getY());
+
+        // There is not enough space for this on the bottom row on small screens
+        this.containerMaterialListButton.setRight(this.getRight() - 10);
+        this.containerMaterialListButton.setBottom(this.loadButton.getY() - 2);
     }
 
     protected void loadSchematic()
@@ -92,6 +101,16 @@ public class SchematicBrowserScreen extends BaseSchematicBrowserScreen
         if (schematic != null)
         {
             MaterialListUtils.openMaterialListScreenFor(schematic);
+        }
+    }
+
+    protected void createContainerMaterialList()
+    {
+        ISchematic schematic = tryLoadSchematic(this.getListWidget().getEntrySelectionHandler().getLastSelectedEntry());
+
+        if (schematic != null)
+        {
+            MaterialListUtils.openContainerMaterialListScreenFor(schematic);
         }
     }
 

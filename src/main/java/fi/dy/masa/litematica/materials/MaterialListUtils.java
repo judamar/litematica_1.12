@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.block.state.IBlockState;
@@ -161,11 +162,7 @@ public class MaterialListUtils
     {
         if (BaseScreen.isShiftDown())
         {
-            StringListSelectionScreen screen = new StringListSelectionScreen(schematic.getRegionNames(),
-                                                    (strings) -> createMaterialListOfRegions(schematic, strings));
-            screen.setTitle("litematica.title.screen.material_list.select_schematic_regions", schematic.getMetadata().getName());
-            screen.setParent(GuiUtils.getCurrentScreen());
-            BaseScreen.openScreen(screen);
+            openRegionSelectionScreen(schematic, (strings) -> createMaterialListOfRegions(schematic, strings));
         }
         else
         {
@@ -173,6 +170,37 @@ public class MaterialListUtils
             DataManager.setMaterialList(materialList); // Remember the last opened material list for the hotkey to (re-) open it
             BaseScreen.openScreen(new MaterialListScreen(materialList));
         }
+    }
+
+    public static void openContainerMaterialListScreenFor(ISchematic schematic)
+    {
+        if (BaseScreen.isShiftDown())
+        {
+            openRegionSelectionScreen(schematic, (strings) -> createContainerMaterialListOfRegions(schematic, strings));
+        }
+        else
+        {
+            createContainerMaterialListOfRegions(schematic, schematic.getRegionNames());
+        }
+    }
+
+    private static void openRegionSelectionScreen(ISchematic schematic, Consumer<Collection<String>> consumer)
+    {
+        StringListSelectionScreen screen = new StringListSelectionScreen(schematic.getRegionNames(), consumer);
+        screen.setTitle("litematica.title.screen.material_list.select_schematic_regions", schematic.getMetadata().getName());
+        screen.setParent(GuiUtils.getCurrentScreen());
+        BaseScreen.openScreen(screen);
+    }
+
+    public static void createContainerMaterialListOfRegions(ISchematic schematic, Collection<String> regions)
+    {
+        openContainerMaterialList(new MaterialListContainers(schematic, regions));
+    }
+
+    public static void openContainerMaterialList(MaterialListContainers materialList)
+    {
+        DataManager.setContainerMaterialList(materialList);
+        BaseScreen.openScreen(new MaterialListScreen(materialList));
     }
 
     public static void createMaterialListOfRegions(ISchematic schematic, Collection<String> regions)

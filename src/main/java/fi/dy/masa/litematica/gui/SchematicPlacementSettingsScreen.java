@@ -35,7 +35,9 @@ import fi.dy.masa.litematica.Reference;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.gui.util.LitematicaIcons;
 import fi.dy.masa.litematica.gui.widget.list.entry.SchematicPlacementSubRegionEntryWidget;
+import fi.dy.masa.litematica.materials.MaterialListContainers;
 import fi.dy.masa.litematica.materials.MaterialListPlacement;
+import fi.dy.masa.litematica.materials.MaterialListUtils;
 import fi.dy.masa.litematica.schematic.ISchematic;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacementManager;
@@ -55,6 +57,7 @@ public class SchematicPlacementSettingsScreen extends BaseListScreen<DataListWid
     protected final BaseTextFieldWidget nameTextField;
     protected final GenericButton copyPasteSettingsButton;
     protected final GenericButton mirrorButton;
+    protected final GenericButton openContainerMaterialListButton;
     protected final GenericButton openMaterialListButton;
     protected final GenericButton openPlacementListButton;
     protected final GenericButton openVerifierButton;
@@ -75,7 +78,7 @@ public class SchematicPlacementSettingsScreen extends BaseListScreen<DataListWid
 
     public SchematicPlacementSettingsScreen(SchematicPlacement placement)
     {
-        super(10, 77, 150, 99);
+        super(10, 77, 150, 119);
 
         this.placement = placement;
         this.manager = DataManager.getSchematicPlacementManager();
@@ -95,6 +98,7 @@ public class SchematicPlacementSettingsScreen extends BaseListScreen<DataListWid
 
         this.copyPasteSettingsButton   = GenericButton.create(18, "malilib.button.export_slash_import", this::clickCopyPasteSettings);
         this.mirrorButton              = GenericButton.create(18, this::getMirrorButtonLabel, this::mirror);
+        this.openContainerMaterialListButton = GenericButton.create(18, "litematica.button.misc.container_material_list", this::openContainerMaterialList);
         this.openMaterialListButton    = GenericButton.create(18, "litematica.button.misc.material_list", this::openMaterialList);
         this.openPlacementListButton   = GenericButton.create(18, "litematica.button.change_menu.schematic_placements", this::openPlacementList);
         this.openVerifierButton        = GenericButton.create(18, "litematica.button.misc.schematic_verifier", this::openVerifier);
@@ -125,6 +129,7 @@ public class SchematicPlacementSettingsScreen extends BaseListScreen<DataListWid
         this.copyPasteSettingsButton.setRenderButtonBackgroundTexture(true);
         this.copyPasteSettingsButton.translateAndAddHoverString("litematica.hover.button.schematic_placement_settings.copy_paste_settings");
         this.gridSettingsButton.translateAndAddHoverString("litematica.hover.button.schematic_placement_settings.grid_settings");
+        this.openContainerMaterialListButton.translateAndAddHoverString("litematica.hover.button.container_material_list");
         this.renameButton.translateAndAddHoverString("litematica.hover.button.schematic_placement_settings.rename_placement");
         this.toggleLockedButton.translateAndAddHoverString("litematica.hover.button.schematic_placement_settings.lock");
 
@@ -155,6 +160,7 @@ public class SchematicPlacementSettingsScreen extends BaseListScreen<DataListWid
         this.addWidget(this.lockZCoordCheckbox);
         this.addWidget(this.mirrorButton);
         this.addWidget(this.nameTextField);
+        this.addWidget(this.openContainerMaterialListButton);
         this.addWidget(this.openMaterialListButton);
         this.addWidget(this.openPlacementListButton);
         this.addWidget(this.openVerifierButton);
@@ -224,6 +230,8 @@ public class SchematicPlacementSettingsScreen extends BaseListScreen<DataListWid
 
         y = this.getBottom() - 20;
         this.openMaterialListButton.setPosition(this.x + 10, y);
+        // There is not enough space for this on the bottom row on small screens
+        this.openContainerMaterialListButton.setPosition(this.x + 10, y - 20);
         this.openVerifierButton.setPosition(this.openMaterialListButton.getRight() + 2, y);
         this.openPlacementListButton.setRight(this.getRight() - 10);
         this.openPlacementListButton.setY(y);
@@ -378,6 +386,11 @@ public class SchematicPlacementSettingsScreen extends BaseListScreen<DataListWid
         MaterialListPlacement materialList = new MaterialListPlacement(this.placement, true);
         DataManager.setMaterialList(materialList); // Remember the last opened material list for the hotkey to (re-) open it
         BaseScreen.openScreen(new MaterialListScreen(materialList));
+    }
+
+    protected void openContainerMaterialList()
+    {
+        MaterialListUtils.openContainerMaterialList(new MaterialListContainers(this.placement));
     }
 
     protected void openPlacementList()
