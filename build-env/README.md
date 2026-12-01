@@ -42,6 +42,7 @@ The `GStringImpl cannot be cast to java.lang.String` problem of the new line doe
 ```
 build-env/build.sh                    # gradle build
 build-env/build.sh compileJava        # any other Gradle arguments are passed through
+build-env/build.sh checkContainerItems  # self-check of the container item counting
 CLEAN=1 build-env/build.sh            # rm -rf build first
 JAVA_HOME=/path/to/jdk8 build-env/build.sh
 ```

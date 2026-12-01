@@ -23,5 +23,13 @@ allprojects {
 		project.tasks.withType(JavaCompile) {
 			classpath = project.files(work + '/fixed-mc.jar') + classpath
 		}
+
+		// 3. Self-check of the container material list, there is no test framework in the project
+		project.task('checkContainerItems', type: JavaExec, dependsOn: 'testClasses') {
+			main = 'fi.dy.masa.litematica.materials.ContainerItemCounterCheck'
+			classpath = project.sourceSets.test.runtimeClasspath
+			jvmArgs '-ea'
+			workingDir = temporaryDir // Minecraft writes a logs directory
+		}
 	}
 }
