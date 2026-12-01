@@ -42,6 +42,7 @@ import fi.dy.masa.litematica.materials.MaterialListHudRenderer;
 import fi.dy.masa.litematica.render.infohud.InfoHud;
 import fi.dy.masa.litematica.scheduler.TaskScheduler;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacementManager;
+import fi.dy.masa.litematica.schematic.placement.SchematicPlacementUnloaded;
 import fi.dy.masa.litematica.schematic.projects.SchematicProjectsManager;
 import fi.dy.masa.litematica.selection.AreaSelectionSimple;
 import fi.dy.masa.litematica.selection.SelectionManager;
@@ -144,6 +145,16 @@ public class DataManager implements DirectoryCache
     {
         removeOldMaterialListHud(getInstance().containerMaterialList, materialList);
         getInstance().containerMaterialList = materialList;
+    }
+
+    public static void onPlacementRemoved(SchematicPlacementUnloaded placement)
+    {
+        MaterialListContainers materialList = getInstance().containerMaterialList;
+
+        if (materialList != null && materialList.getPlacement() == placement)
+        {
+            setContainerMaterialList(null);
+        }
     }
 
     private static void removeOldMaterialListHud(@Nullable MaterialListBase old, @Nullable MaterialListBase materialList)

@@ -412,6 +412,7 @@ public class SchematicPlacementManager
         }
 
         placement.invalidate();
+        DataManager.onPlacementRemoved(placement);
 
         if (placement.isLoaded())
         {

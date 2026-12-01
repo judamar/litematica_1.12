@@ -125,6 +125,8 @@ public class MaterialListHudRenderer implements IInfoHudRenderer
             maxCountLength = Math.max(maxCountLength, font.getStringWidth(strCount));
         }
 
+        int screenWidth = (int) (GuiUtils.getScaledWindowWidth() / scale);
+        maxTextLength = this.materialList.getNameWidth(maxTextLength, screenWidth - maxCountLength - 30 - 2 * (xOffset + bgMargin));
         final int maxLineLength = maxTextLength + maxCountLength + 30;
 
         if (alignment == HudAlignment.TOP_RIGHT || alignment == HudAlignment.BOTTOM_RIGHT)
@@ -175,7 +177,7 @@ public class MaterialListHudRenderer implements IInfoHudRenderer
         for (int i = 0; i < size; ++i)
         {
             MaterialListEntry entry = list.get(i);
-            String text = entry.getDisplayName();
+            String text = font.trimStringToWidth(entry.getDisplayName(), maxTextLength);
             long multiplier = this.materialList.getMultiplier();
             long count = multiplier == 1L ? entry.getMissingCount() - entry.getAvailableCount() : entry.getTotalCount();
             count *= multiplier;
@@ -217,6 +219,25 @@ public class MaterialListHudRenderer implements IInfoHudRenderer
         if (scale != 1d)
         {
             GlStateManager.popMatrix();
+        }
+
+        return getNextHudOffset(contentHeight, maxLines * lineHeight + bgMargin + 10, scale, alignment);
+    }
+
+    /**
+     * Returns how much the y offset needs to grow for the next HUD to not overlap this one.
+     * See render() and GuiUtils.getHudPosY() for how the offset is used with each alignment.
+     */
+    static int getNextHudOffset(int contentHeight, int maxContentHeight, double scale, HudAlignment alignment)
+    {
+        if (alignment == HudAlignment.BOTTOM_LEFT || alignment == HudAlignment.BOTTOM_RIGHT)
+        {
+            return (int) Math.ceil((contentHeight + 4) * scale);
+        }
+        else if (alignment == HudAlignment.CENTER)
+        {
+            // Each HUD is centered based on its own height, and the height of the next one is not known here
+            return (int) Math.ceil(((contentHeight + maxContentHeight) / 2.0 + 4) * scale);
         }
 
         return contentHeight + 4;

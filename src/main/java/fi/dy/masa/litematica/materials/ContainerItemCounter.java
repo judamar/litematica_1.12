@@ -2,6 +2,7 @@ package fi.dy.masa.litematica.materials;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.function.Predicate;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.inventory.IInventory;
 import net.minecraft.item.ItemShulkerBox;
@@ -25,7 +26,8 @@ import fi.dy.masa.litematica.schematic.container.ILitematicaBlockStateContainer;
  */
 public class ContainerItemCounter
 {
-    public static Object2LongOpenHashMap<ItemType> countSchematic(ISchematic schematic, Collection<String> regions)
+    public static Object2LongOpenHashMap<ItemType> countSchematic(ISchematic schematic, Collection<String> regions,
+                                                                  Predicate<String> includeEntities)
     {
         Object2LongOpenHashMap<ItemType> counts = new Object2LongOpenHashMap<>();
 
@@ -51,9 +53,12 @@ public class ContainerItemCounter
                 }
             }
 
-            for (EntityInfo info : region.getEntityList())
+            if (includeEntities.test(regionName))
             {
-                addEntity(info.nbt, counts);
+                for (EntityInfo info : region.getEntityList())
+                {
+                    addEntity(info.nbt, counts);
+                }
             }
         }
 

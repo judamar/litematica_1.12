@@ -2,6 +2,7 @@ package fi.dy.masa.litematica.gui.widget.list.entry;
 
 import java.util.Comparator;
 import java.util.Optional;
+import net.minecraft.client.Minecraft;
 import com.google.common.collect.ImmutableList;
 import fi.dy.masa.malilib.config.value.SortDirection;
 import fi.dy.masa.malilib.gui.util.ElementOffset;
@@ -19,6 +20,7 @@ import fi.dy.masa.malilib.render.text.TextStyle;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.litematica.gui.widget.MaterialListEntryHoverInfoWidget;
 import fi.dy.masa.litematica.materials.MaterialListBase;
+import fi.dy.masa.litematica.materials.MaterialListContainers;
 import fi.dy.masa.litematica.materials.MaterialListEntry;
 
 public class MaterialListEntryWidget extends BaseDataListEntryWidget<MaterialListEntry>
@@ -64,7 +66,7 @@ public class MaterialListEntryWidget extends BaseDataListEntryWidget<MaterialLis
         this.materialList = materialList;
         this.ignoreButton = GenericButton.create(18, "litematica.button.material_list.ignore", this::ignoreEntry);
         this.itemWidget = new ItemStackWidget(data.getStack());
-        this.hoverInfoWidget = new MaterialListEntryHoverInfoWidget(data.getStack(), data.getDisplayName(),
+        this.hoverInfoWidget = new MaterialListEntryHoverInfoWidget(data.getStack(), this.getNameText(data.getDisplayName()),
                                                                     data.getTotalCount(), data.getMissingCount());
 
         long multiplier = materialList.getMultiplier();
@@ -82,7 +84,7 @@ public class MaterialListEntryWidget extends BaseDataListEntryWidget<MaterialLis
         this.missingText = StyledTextLine.of(String.valueOf(data.getMissingCount()), TextStyle.normal(missingColor));
         this.availableText = StyledTextLine.of(String.valueOf(data.getAvailableCount()), TextStyle.normal(availableColor));
 
-        this.setText(StyledTextLine.raw(data.getDisplayName()));
+        this.setText(this.getNameText(data.getDisplayName()));
         this.getTextOffset().setXOffset(22);
 
         this.getBackgroundRenderer().getNormalSettings().setColor(this.isOdd ? 0x80101010 : 0x80202020);
@@ -122,6 +124,22 @@ public class MaterialListEntryWidget extends BaseDataListEntryWidget<MaterialLis
         this.renderTextLineRightAligned(x + this.availableColumnRightX, textY, z, color, true, this.availableText, ctx);
     }
 
+    protected StyledTextLine getNameText(String name)
+    {
+        // Custom item names should not be parsed as text markup
+        return this.materialList instanceof MaterialListContainers ? StyledTextLine.raw(name) : StyledTextLine.of(name);
+    }
+
+    protected void limitNameWidth(int width)
+    {
+        String name = this.data.getDisplayName();
+
+        if (StringUtils.getStringWidth(name) > width)
+        {
+            this.setText(this.getNameText(Minecraft.getMinecraft().fontRenderer.trimStringToWidth(name, width)));
+        }
+    }
+
     protected void ignoreEntry()
     {
         this.materialList.ignoreEntry(this.data);
@@ -130,6 +148,14 @@ public class MaterialListEntryWidget extends BaseDataListEntryWidget<MaterialLis
 
     public static class WidgetInitializer implements ListEntryWidgetInitializer<MaterialListEntry>
     {
+        protected final MaterialListBase materialList;
+        protected int nameWidth;
+
+        public WidgetInitializer(MaterialListBase materialList)
+        {
+            this.materialList = materialList;
+        }
+
         @Override
         public void onListContentsRefreshed(DataListWidget<MaterialListEntry> dataListWidget, int entryWidgetWidth)
         {
@@ -144,10 +170,14 @@ public class MaterialListEntryWidget extends BaseDataListEntryWidget<MaterialLis
             }
 
             int extra = 24; // leave space for the sort direction icon and padding
-            nameColumnLength += 32;
             totalCountLength += extra;
             missingCountLength += extra;
             availableCountLength += extra;
+            // 32 for the item icon and padding, 8 for the column gaps
+            int reserved = totalCountLength + missingCountLength + availableCountLength + 32 + 8 +
+                           StringUtils.getStringWidth(StringUtils.translate("litematica.button.material_list.ignore")) + 14;
+            this.nameWidth = this.materialList.getNameWidth(nameColumnLength, entryWidgetWidth - reserved);
+            nameColumnLength = this.nameWidth + 32;
             int relativeStartX = 2;
 
             ITEM_COLUMN.setRelativeStartX(relativeStartX);
@@ -181,6 +211,7 @@ public class MaterialListEntryWidget extends BaseDataListEntryWidget<MaterialLis
                     widget.totalColumnRightX = totalColumnRight;
                     widget.missingColumnRightX = missingColumnRight;
                     widget.availableColumnRightX = availableColumnRight;
+                    widget.limitNameWidth(this.nameWidth);
                 }
             }
         }

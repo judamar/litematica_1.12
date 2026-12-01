@@ -5,13 +5,16 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.StringJoiner;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
+import javax.annotation.Nullable;
 import com.google.common.collect.ImmutableList;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.text.TextFormatting;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.data.ItemType;
 import fi.dy.masa.malilib.util.game.wrap.GameUtils;
@@ -26,7 +29,8 @@ public class MaterialListContainers extends MaterialListBase
     private final ISchematic schematic;
     private final Supplier<Collection<String>> regions;
     private final Supplier<String> name;
-    private final boolean forPlacement;
+    private final Predicate<String> includeEntities;
+    @Nullable private final SchematicPlacement placement;
 
     public MaterialListContainers(ISchematic schematic, Collection<String> regions)
     {
@@ -35,7 +39,8 @@ public class MaterialListContainers extends MaterialListBase
         this.schematic = schematic;
         this.regions = () -> regionsCopy;
         this.name = () -> schematic.getMetadata().getName();
-        this.forPlacement = false;
+        this.includeEntities = (region) -> true;
+        this.placement = null;
         this.reCreateMaterialList();
     }
 
@@ -44,14 +49,33 @@ public class MaterialListContainers extends MaterialListBase
         this.schematic = placement.getSchematic();
         this.regions = () -> placement.getEnabledRelativeSubRegionPlacements().keySet();
         this.name = placement::getName;
-        this.forPlacement = true;
+        // The same conditions as when pasting the placement
+        this.includeEntities = (region) -> placement.ignoreEntities() == false &&
+                                           placement.getRelativeSubRegionPlacement(region).ignoreEntities() == false;
+        this.placement = placement;
         this.reCreateMaterialList();
     }
 
     @Override
     public boolean isForPlacement()
     {
-        return this.forPlacement;
+        return this.placement != null;
+    }
+
+    @Nullable
+    public SchematicPlacement getPlacement()
+    {
+        return this.placement;
+    }
+
+    /**
+     * The names can be very long because of the enchantments,
+     * so they are limited to not push the item counts out of view.
+     */
+    @Override
+    public int getNameWidth(int nameWidth, int availableWidth)
+    {
+        return Math.min(nameWidth, Math.max(40, availableWidth));
     }
 
     @Override
@@ -75,7 +99,8 @@ public class MaterialListContainers extends MaterialListBase
     @Override
     public void reCreateMaterialList()
     {
-        Object2LongOpenHashMap<ItemType> counts = ContainerItemCounter.countSchematic(this.schematic, this.regions.get());
+        Object2LongOpenHashMap<ItemType> counts = ContainerItemCounter.countSchematic(this.schematic, this.regions.get(),
+                                                                                     this.includeEntities);
         EntityPlayer player = GameUtils.getClientPlayer();
         Object2LongOpenHashMap<ItemType> available = player != null ? ContainerItemCounter.countInventory(player.inventory)
                                                                     : new Object2LongOpenHashMap<>();
@@ -118,6 +143,7 @@ public class MaterialListContainers extends MaterialListBase
             }
         }
 
-        return name + enchantments;
+        // The formatting codes would show up as text in the list, and affect the rest of the line in the HUD
+        return TextFormatting.getTextWithoutFormattingCodes(name + enchantments);
     }
 }

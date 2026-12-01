@@ -153,7 +153,7 @@ public class MaterialListScreen extends BaseListScreen<DataListWidget<MaterialLi
         listWidget.setHeaderWidgetFactory(this::createListHeaderWidget);
         listWidget.setEntryFilterStringFunction((e) -> Collections.singletonList(e.getDisplayName()));
         listWidget.setDataListEntryWidgetFactory((d, cd) -> new MaterialListEntryWidget(d, cd, this.materialList));
-        listWidget.setWidgetInitializer(new MaterialListEntryWidget.WidgetInitializer());
+        listWidget.setWidgetInitializer(new MaterialListEntryWidget.WidgetInitializer(this.materialList));
 
         listWidget.setColumnSupplier(() -> MaterialListEntryWidget.COLUMNS);
         listWidget.setDefaultSortColumn(MaterialListEntryWidget.TOTAL_COUNT_COLUMN);

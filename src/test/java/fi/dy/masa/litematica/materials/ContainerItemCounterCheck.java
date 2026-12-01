@@ -6,8 +6,10 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import com.google.common.collect.ImmutableList;
+import com.google.common.collect.ImmutableMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.block.state.IBlockState;
+import net.minecraft.client.Minecraft;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Bootstrap;
 import net.minecraft.init.Items;
@@ -18,16 +20,20 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Vec3d;
 import net.minecraft.util.math.Vec3i;
+import fi.dy.masa.malilib.config.value.HudAlignment;
 import fi.dy.masa.malilib.util.data.ItemType;
+import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.schematic.EntityInfo;
 import fi.dy.masa.litematica.schematic.ISchematic;
 import fi.dy.masa.litematica.schematic.ISchematicRegion;
 import fi.dy.masa.litematica.schematic.container.ILitematicaBlockStateContainer;
+import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
+import fi.dy.masa.litematica.schematic.placement.SubRegionPlacement;
 
 /** Run with: build-env/build.sh checkContainerItems */
 public class ContainerItemCounterCheck
 {
-    public static void main(String[] args)
+    public static void main(String[] args) throws Exception
     {
         if (ContainerItemCounterCheck.class.desiredAssertionStatus() == false)
         {
@@ -35,6 +41,7 @@ public class ContainerItemCounterCheck
         }
 
         Bootstrap.register();
+        createMinecraftInstance();
 
         renamedAndNormalStaySeparate();
         nbtVariantsStaySeparate();
@@ -48,6 +55,18 @@ public class ContainerItemCounterCheck
         schematicBoundsAndRegions();
         entryIdentityKeepsVariants();
         normalEntryKeyIsUnchanged();
+
+        // Run all of these before failing, so that each result is visible
+        int failed = 0;
+        failed += run("ignoredEntitiesAreNotCounted", ContainerItemCounterCheck::ignoredEntitiesAreNotCounted);
+        failed += run("removedPlacementClearsItsList", ContainerItemCounterCheck::removedPlacementClearsItsList);
+        failed += run("stackedHudsDoNotOverlap", ContainerItemCounterCheck::stackedHudsDoNotOverlap);
+        failed += run("longNamesLeaveSpaceForCounts", ContainerItemCounterCheck::longNamesLeaveSpaceForCounts);
+
+        if (failed > 0)
+        {
+            throw new AssertionError(failed + " checks failed");
+        }
 
         System.out.println("Container item checks passed");
     }
@@ -165,9 +184,9 @@ public class ContainerItemCounterCheck
 
         ISchematic schematic = proxy(ISchematic.class, (name, args) -> name.equals("getSchematicRegion") ? regions.get(args[0]) : null);
 
-        assertCount(ContainerItemCounter.countSchematic(schematic, ImmutableList.of("a", "missing")), new ItemStack(Items.STICK), 7);
-        assertCount(ContainerItemCounter.countSchematic(schematic, ImmutableList.of("a", "b")), new ItemStack(Items.STICK), 14);
-        assert ContainerItemCounter.countSchematic(schematic, ImmutableList.of()).isEmpty();
+        assertCount(ContainerItemCounter.countSchematic(schematic, ImmutableList.of("a", "missing"), (r) -> true), new ItemStack(Items.STICK), 7);
+        assertCount(ContainerItemCounter.countSchematic(schematic, ImmutableList.of("a", "b"), (r) -> true), new ItemStack(Items.STICK), 14);
+        assert ContainerItemCounter.countSchematic(schematic, ImmutableList.of(), (r) -> true).isEmpty();
     }
 
     private static void entryIdentityKeepsVariants()
@@ -192,6 +211,126 @@ public class ContainerItemCounterCheck
         assert renamed.getDisplayName().equals("Filler");
     }
 
+    /** The lists only need a client instance without a player, so the game's constructor is not run */
+    private static void createMinecraftInstance() throws Exception
+    {
+        java.lang.reflect.Field unsafeField = sun.misc.Unsafe.class.getDeclaredField("theUnsafe");
+        unsafeField.setAccessible(true);
+        Object minecraft = ((sun.misc.Unsafe) unsafeField.get(null)).allocateInstance(Minecraft.class);
+
+        for (java.lang.reflect.Field field : Minecraft.class.getDeclaredFields())
+        {
+            if (field.getType() == Minecraft.class && java.lang.reflect.Modifier.isStatic(field.getModifiers()))
+            {
+                field.setAccessible(true);
+                field.set(null, minecraft);
+            }
+            else if (field.getType() == java.io.File.class && java.lang.reflect.Modifier.isStatic(field.getModifiers()) == false)
+            {
+                // The game directory, checkContainerItems runs in a temporary directory
+                field.setAccessible(true);
+                field.set(minecraft, new java.io.File("."));
+            }
+        }
+    }
+
+    private interface Check
+    {
+        void run() throws Exception;
+    }
+
+    private static int run(String name, Check check)
+    {
+        try
+        {
+            check.run();
+            return 0;
+        }
+        catch (Throwable t)
+        {
+            System.out.println("FAILED " + name + ": " + t);
+            t.printStackTrace();
+            return 1;
+        }
+    }
+
+    private static void ignoredEntitiesAreNotCounted() throws Exception
+    {
+        SchematicPlacement placement = placement();
+        MaterialListContainers list = new MaterialListContainers(placement);
+        assert list.getCountTotal() == 7 : list.getCountTotal();
+
+        toggleIgnoreEntities(SchematicPlacement.class, placement);
+        list.reCreateMaterialList();
+        assert list.getCountTotal() == 3 : "placement flag: " + list.getCountTotal();
+
+        toggleIgnoreEntities(SchematicPlacement.class, placement);
+        toggleIgnoreEntities(SubRegionPlacement.class, placement.getRelativeSubRegionPlacement("a"));
+        list.reCreateMaterialList();
+        assert list.getCountTotal() == 3 : "sub-region flag: " + list.getCountTotal();
+
+        assert new MaterialListContainers(placement.getSchematic(), ImmutableList.of("a")).getCountTotal() == 7;
+    }
+
+    /** The HUD is not enabled here, as InfoHud needs the font textures. The setter disables it when the list changes. */
+    private static void removedPlacementClearsItsList() throws Exception
+    {
+        SchematicPlacement placement = placement();
+        MaterialListContainers list = new MaterialListContainers(placement);
+        java.lang.reflect.Field field = DataManager.class.getDeclaredField("containerMaterialList");
+        field.setAccessible(true);
+        DataManager.setContainerMaterialList(list);
+
+        DataManager.onPlacementRemoved(placement());
+        assert field.get(DataManager.INSTANCE) == list : "cleared by another placement";
+
+        DataManager.getSchematicPlacementManager().removeSchematicPlacement(placement, false);
+        assert field.get(DataManager.INSTANCE) == null : "the list is still stored";
+    }
+
+    private static void stackedHudsDoNotOverlap()
+    {
+        // top: content units; bottom: screen pixels; center: room for the tallest possible next HUD
+        assert MaterialListHudRenderer.getNextHudOffset(172, 172, 1.25, HudAlignment.TOP_RIGHT) == 176;
+        assert MaterialListHudRenderer.getNextHudOffset(172, 172, 1.25, HudAlignment.BOTTOM_RIGHT) == 220;
+        assert MaterialListHudRenderer.getNextHudOffset(28, 172, 1.0, HudAlignment.CENTER) == 104;
+    }
+
+    private static void longNamesLeaveSpaceForCounts()
+    {
+        MaterialListContainers list = new MaterialListContainers(placement());
+        assert list.getNameWidth(600, 300) == 300;
+        assert list.getNameWidth(100, 300) == 100;
+        assert list.getNameWidth(600, -20) == 40;
+        assert new MaterialListSchematic(placement().getSchematic(), false).getNameWidth(600, 300) == 600;
+    }
+
+    private static SchematicPlacement placement()
+    {
+        Map<BlockPos, NBTTagCompound> map = Collections.singletonMap(BlockPos.ORIGIN, container(new ItemStack(Items.STICK, 3)));
+        ISchematicRegion region = region(new Vec3i(2, 1, 1), map, entity("minecraft:chest_minecart", 4));
+        ISchematic schematic = proxy(ISchematic.class, (name, args) -> {
+            switch (name)
+            {
+                case "getSubRegionCount": return 1;
+                case "getRegionNames": return ImmutableList.of("a");
+                case "getRegions": return ImmutableMap.of("a", region);
+                case "getSchematicRegion": return region;
+                default: return null;
+            }
+        });
+
+        return SchematicPlacement.createFor(schematic, BlockPos.ORIGIN, "test", true, false);
+    }
+
+    /** The toggles are package-private, the placement manager needs a running game */
+    private static void toggleIgnoreEntities(Class<?> type, Object placement) throws Exception
+    {
+        java.lang.reflect.Method method = type.getDeclaredMethod("toggleIgnoreEntities");
+        method.setAccessible(true);
+        method.invoke(placement);
+    }
+
     private static ISchematicRegion region(Vec3i size, Map<BlockPos, NBTTagCompound> blockEntities, NBTTagCompound entity)
     {
         ILitematicaBlockStateContainer blocks = proxy(ILitematicaBlockStateContainer.class, (name, args) -> {
@@ -209,6 +348,7 @@ public class ContainerItemCounterCheck
         return proxy(ISchematicRegion.class, (name, args) -> {
             switch (name)
             {
+                case "getPosition": return BlockPos.ORIGIN;
                 case "getSize": return size;
                 case "getBlockStateContainer": return blocks;
                 case "getBlockEntityMap": return blockEntities;

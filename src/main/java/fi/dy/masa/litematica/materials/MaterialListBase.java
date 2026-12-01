@@ -38,6 +38,14 @@ public abstract class MaterialListBase implements IMaterialList
 
     public abstract String getTitle();
 
+    /**
+     * @return the width to use for the item names, when the longest name is nameWidth wide
+     */
+    public int getNameWidth(int nameWidth, int availableWidth)
+    {
+        return nameWidth;
+    }
+
     public String getHudTitle()
     {
         return StringUtils.translate("litematica.title.hud.material_list");
