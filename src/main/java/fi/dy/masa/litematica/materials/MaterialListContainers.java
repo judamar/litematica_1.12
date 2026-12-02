@@ -9,28 +9,44 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import com.google.common.collect.ImmutableList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.text.TextFormatting;
 import fi.dy.masa.malilib.util.StringUtils;
+import fi.dy.masa.litematica.selection.SelectionBox;
 import fi.dy.masa.malilib.util.data.ItemType;
 import fi.dy.masa.malilib.util.game.wrap.GameUtils;
+import fi.dy.masa.litematica.network.ContainerContentsFetcher;
+import fi.dy.masa.litematica.network.ContainerContentsTarget;
 import fi.dy.masa.litematica.schematic.ISchematic;
+import fi.dy.masa.litematica.schematic.verifier.ContainerContentsComparator;
+import fi.dy.masa.litematica.world.SchematicWorldHandler;
+import fi.dy.masa.litematica.world.WorldSchematic;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
+import fi.dy.masa.litematica.schematic.placement.SubRegionPlacement.RequiredEnabled;
 
 /**
  * A material list of the items stored inside the containers of a schematic
  */
-public class MaterialListContainers extends MaterialListBase
+public class MaterialListContainers extends MaterialListBase implements ContainerContentsTarget
 {
     private final ISchematic schematic;
     private final Supplier<Collection<String>> regions;
     private final Supplier<String> name;
     private final Predicate<String> includeEntities;
     @Nullable private final SchematicPlacement placement;
+    private final Long2ObjectOpenHashMap<NBTTagCompound> expected = new Long2ObjectOpenHashMap<>();
+    private final Long2ObjectOpenHashMap<Object2LongOpenHashMap<ItemType>> placedByPos = new Long2ObjectOpenHashMap<>();
+    private Object2LongOpenHashMap<ItemType> counts = new Object2LongOpenHashMap<>();
+    private boolean contentsUnavailable;
 
     public MaterialListContainers(ISchematic schematic, Collection<String> regions)
     {
@@ -99,17 +115,119 @@ public class MaterialListContainers extends MaterialListBase
     @Override
     public void reCreateMaterialList()
     {
-        Object2LongOpenHashMap<ItemType> counts = ContainerItemCounter.countSchematic(this.schematic, this.regions.get(),
-                                                                                     this.includeEntities);
+        this.counts = ContainerItemCounter.countSchematic(this.schematic, this.regions.get(), this.includeEntities);
+        this.expected.clear();
+        this.placedByPos.clear();
+
+        if (this.placement != null)
+        {
+            this.requestWorldContents();
+        }
+
+        this.rebuildEntries();
+    }
+
+    /** shortcut: only containers in chunks loaded in the schematic world are discounted; upgrade by transforming region-relative positions if needed. */
+    private void requestWorldContents()
+    {
+        WorldSchematic world = SchematicWorldHandler.getSchematicWorld();
+
+        if (world == null)
+        {
+            return;
+        }
+
+        Long2ObjectOpenHashMap<List<BlockPos>> perChunk = new Long2ObjectOpenHashMap<>();
+
+        for (TileEntity te : new ArrayList<>(world.loadedTileEntityList))
+        {
+            BlockPos pos = te.getPos();
+            NBTTagCompound tag = te.writeToNBT(new NBTTagCompound());
+
+            if (ContainerContentsComparator.isCheckedContainer(tag) && this.isInPlacement(pos))
+            {
+                this.expected.put(pos.toLong(), tag);
+                perChunk.computeIfAbsent(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4), k -> new ArrayList<>()).add(pos);
+            }
+        }
+
+        perChunk.values().forEach(positions -> ContainerContentsFetcher.INSTANCE.queue(this, positions));
+    }
+
+    private boolean isInPlacement(BlockPos pos)
+    {
+        for (SelectionBox box : this.placement.getSubRegionBoxes(RequiredEnabled.PLACEMENT_ENABLED).values())
+        {
+            BlockPos p1 = box.getPos1();
+            BlockPos p2 = box.getPos2();
+
+            if (p1 != null && p2 != null &&
+                pos.getX() >= Math.min(p1.getX(), p2.getX()) && pos.getX() <= Math.max(p1.getX(), p2.getX()) &&
+                pos.getY() >= Math.min(p1.getY(), p2.getY()) && pos.getY() <= Math.max(p1.getY(), p2.getY()) &&
+                pos.getZ() >= Math.min(p1.getZ(), p2.getZ()) && pos.getZ() <= Math.max(p1.getZ(), p2.getZ()))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    @Override
+    public void setFoundContents(long posLong, @Nullable NBTTagCompound found)
+    {
+        NBTTagCompound expectedTag = this.expected.get(posLong);
+
+        if (expectedTag == null)
+        {
+            return;
+        }
+
+        if (found == null)
+        {
+            this.placedByPos.remove(posLong);
+        }
+        else
+        {
+            this.placedByPos.put(posLong, ContainerItemCounter.placedItems(expectedTag, found));
+        }
+
+        // Not reCreateMaterialList(), that would request the contents again
+        this.rebuildEntries();
+    }
+
+    @Override
+    public void setContentsUnavailable(boolean unavailable)
+    {
+        this.contentsUnavailable = unavailable;
+    }
+
+    @Override
+    public boolean isExpectedContainer(long posLong)
+    {
+        return this.expected.containsKey(posLong);
+    }
+
+    void setExpectedForTest(long posLong, NBTTagCompound tag)
+    {
+        this.expected.put(posLong, tag);
+    }
+
+    private void rebuildEntries()
+    {
+        Object2LongOpenHashMap<ItemType> placed = new Object2LongOpenHashMap<>();
+        this.placedByPos.values().forEach(map -> map.forEach(placed::addTo));
         EntityPlayer player = GameUtils.getClientPlayer();
         Object2LongOpenHashMap<ItemType> available = player != null ? ContainerItemCounter.countInventory(player.inventory)
                                                                     : new Object2LongOpenHashMap<>();
         List<MaterialListEntry> list = new ArrayList<>();
 
-        for (ItemType type : counts.keySet())
+        for (ItemType type : this.counts.keySet())
         {
             ItemStack stack = type.getStack();
-            list.add(new MaterialListEntry(stack, counts.getLong(type), available.getLong(type), getItemDisplayName(stack)));
+            long total = this.counts.getLong(type);
+            long missing = Math.max(0L, total - placed.getLong(type));
+            list.add(new MaterialListEntry(stack, total, missing, available.getLong(type), getItemDisplayName(stack)));
         }
 
         this.setMaterialListEntries(list);

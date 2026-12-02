@@ -27,10 +27,16 @@ public class MaterialListEntry
      */
     public MaterialListEntry(ItemStack stack, long countTotal, long countAvailable, String displayName)
     {
+        this(stack, countTotal, countTotal, countAvailable, displayName);
+    }
+
+    /** Same as above, but with some of the items already in place */
+    public MaterialListEntry(ItemStack stack, long countTotal, long countMissing, long countAvailable, String displayName)
+    {
         this.item = new ItemType(stack, false, true);
         this.displayName = displayName;
         this.countTotal = countTotal;
-        this.countMissing = countTotal;
+        this.countMissing = countMissing;
         this.countMismatched = 0;
         this.countAvailable = countAvailable;
     }

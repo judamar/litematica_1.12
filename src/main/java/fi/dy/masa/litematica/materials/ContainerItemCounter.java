@@ -65,6 +65,28 @@ public class ContainerItemCounter
         return counts;
     }
 
+    /** The items of the expected container tag that the found container tag already has, per item type */
+    public static Object2LongOpenHashMap<ItemType> placedItems(NBTTagCompound expected, NBTTagCompound found)
+    {
+        Object2LongOpenHashMap<ItemType> expectedCounts = new Object2LongOpenHashMap<>();
+        Object2LongOpenHashMap<ItemType> foundCounts = new Object2LongOpenHashMap<>();
+        Object2LongOpenHashMap<ItemType> placed = new Object2LongOpenHashMap<>();
+        addBlockEntity(expected, expectedCounts);
+        addBlockEntity(found, foundCounts);
+
+        for (ItemType type : expectedCounts.keySet())
+        {
+            long count = Math.min(expectedCounts.getLong(type), foundCounts.getLong(type));
+
+            if (count > 0L)
+            {
+                placed.put(type, count);
+            }
+        }
+
+        return placed;
+    }
+
     public static Object2LongOpenHashMap<ItemType> countInventory(IInventory inventory)
     {
         Object2LongOpenHashMap<ItemType> counts = new Object2LongOpenHashMap<>();

@@ -30,6 +30,8 @@ import fi.dy.masa.malilib.util.game.WorldUtils;
 import fi.dy.masa.malilib.util.game.wrap.GameUtils;
 import fi.dy.masa.malilib.util.game.wrap.NbtWrap;
 import fi.dy.masa.malilib.util.nbt.NbtUtils;
+import fi.dy.masa.litematica.data.DataManager;
+import fi.dy.masa.litematica.materials.MaterialListContainers;
 import fi.dy.masa.litematica.schematic.verifier.SchematicVerifier;
 import fi.dy.masa.litematica.schematic.verifier.SchematicVerifierManager;
 
@@ -166,6 +168,13 @@ public class ContainerContentsFetcher
             if (pos != null && verifier != null && verifier.isContentsCheckEnabled())
             {
                 this.queue(verifier, positionsToRecheck(verifier, pos));
+            }
+
+            MaterialListContainers list = DataManager.getContainerMaterialList();
+
+            if (pos != null && list != null && list.isForPlacement())
+            {
+                this.queue(list, positionsToRecheck(list, pos));
             }
         }
     }

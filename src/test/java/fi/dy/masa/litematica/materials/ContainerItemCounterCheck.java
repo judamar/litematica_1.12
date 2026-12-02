@@ -62,6 +62,7 @@ public class ContainerItemCounterCheck
         failed += run("removedPlacementClearsItsList", ContainerItemCounterCheck::removedPlacementClearsItsList);
         failed += run("stackedHudsDoNotOverlap", ContainerItemCounterCheck::stackedHudsDoNotOverlap);
         failed += run("longNamesLeaveSpaceForCounts", ContainerItemCounterCheck::longNamesLeaveSpaceForCounts);
+        failed += ContainerDiscountCheck.run((name, check) -> run(name, check::run));
         failed += fi.dy.masa.litematica.schematic.verifier.ContainerContentsCheck.run((name, check) -> run(name, check::run));
 
         if (failed > 0)
@@ -306,7 +307,7 @@ public class ContainerItemCounterCheck
         assert new MaterialListSchematic(placement().getSchematic(), false).getNameWidth(600, 300) == 600;
     }
 
-    private static SchematicPlacement placement()
+    static SchematicPlacement placement()
     {
         Map<BlockPos, NBTTagCompound> map = Collections.singletonMap(BlockPos.ORIGIN, container(new ItemStack(Items.STICK, 3)));
         ISchematicRegion region = region(new Vec3i(2, 1, 1), map, entity("minecraft:chest_minecart", 4));
@@ -414,7 +415,7 @@ public class ContainerItemCounterCheck
         return tag;
     }
 
-    private static NBTTagCompound container(ItemStack... stacks)
+    static NBTTagCompound container(ItemStack... stacks)
     {
         NBTTagList list = new NBTTagList();
 
