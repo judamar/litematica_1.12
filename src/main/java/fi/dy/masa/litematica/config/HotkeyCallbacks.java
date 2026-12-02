@@ -1,10 +1,12 @@
 package fi.dy.masa.litematica.config;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.entity.player.EntityPlayer;
 import fi.dy.masa.malilib.input.callback.HotkeyCallback;
 import fi.dy.masa.malilib.input.callback.ToggleBooleanWithMessageKeyCallback;
 import fi.dy.masa.malilib.listener.EventListener;
 import fi.dy.masa.litematica.data.DataManager;
+import fi.dy.masa.litematica.materials.MaterialFinder;
 import fi.dy.masa.litematica.util.InventoryUtils;
 import fi.dy.masa.litematica.world.SchematicWorldRenderingNotifier;
 
@@ -20,6 +22,19 @@ public class HotkeyCallbacks
         Configs.Generic.PICK_BLOCKABLE_SLOTS.setValueLoadCallback(InventoryUtils::setPickBlockableSlots);
         Configs.Generic.TOOL_ITEM.setValueChangeCallback((newValue, oldValue) -> DataManager.setToolItem(newValue));
         Configs.Generic.TOOL_ITEM.setValueLoadCallback(DataManager::setToolItem);
+
+        Configs.InfoOverlays.MATERIAL_FINDER.setValueChangeCallback((newValue, oldValue) -> {
+            EntityPlayer player = mc.player;
+
+            if (newValue && player != null && mc.world != null)
+            {
+                MaterialFinder.INSTANCE.scan(mc.world, player.posX, player.posY, player.posZ, Configs.InfoOverlays.MATERIAL_FINDER_RADIUS.getIntegerValue());
+            }
+            else
+            {
+                MaterialFinder.INSTANCE.clear();
+            }
+        });
 
         Hotkeys.OPEN_AREA_EDITOR_SCREEN.getKeyBind().setCallback(hotkeyCallbackOpenGui);
         Hotkeys.OPEN_LOAD_SCHEMATICS_SCREEN.getKeyBind().setCallback(hotkeyCallbackOpenGui);

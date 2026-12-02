@@ -2,7 +2,9 @@ package fi.dy.masa.litematica.event;
 
 import javax.annotation.Nullable;
 import net.minecraft.client.multiplayer.WorldClient;
+import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.data.DataManager;
+import fi.dy.masa.litematica.materials.MaterialFinder;
 import fi.dy.masa.litematica.network.ContainerContentsFetcher;
 import fi.dy.masa.litematica.network.ServerContainerSync;
 import fi.dy.masa.litematica.network.ServerPasterPacketHandler;
@@ -31,6 +33,9 @@ public class ClientWorldChangeHandler implements fi.dy.masa.malilib.event.Client
         ServerPasterPacketHandler.INSTANCE.onClientWorldChange(worldAfter);
         ServerContainerSync.INSTANCE.reset();
         ContainerContentsFetcher.INSTANCE.reset();
+        MaterialFinder.INSTANCE.clear();
+        // A saved true value must not stay on without a scan; the callback clears again, which is harmless
+        Configs.InfoOverlays.MATERIAL_FINDER.setBooleanValue(false);
 
         if (worldAfter != null)
         {

@@ -9,6 +9,7 @@ import net.minecraft.init.Items;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.util.math.BlockPos;
 import fi.dy.masa.malilib.util.data.ItemType;
 
 /** Run from ContainerItemCounterCheck, with: build-env/build.sh checkContainerItems */
@@ -23,6 +24,10 @@ public class MaterialFinderCheck
         failed += runner.run("matchListsOnlyMissingSortedByCount", MaterialFinderCheck::matchListsOnlyMissingSortedByCount);
         failed += runner.run("nestedShulkerItemsAreFlagged", MaterialFinderCheck::nestedShulkerItemsAreFlagged);
         failed += runner.run("matchIgnoresNbtForBlockList", MaterialFinderCheck::matchIgnoresNbtForBlockList);
+        failed += runner.run("foundContentsMakeAndRemoveMarker", MaterialFinderCheck::foundContentsMakeAndRemoveMarker);
+        failed += runner.run("nullContentsKeepPendingAndNoMarker", MaterialFinderCheck::nullContentsKeepPendingAndNoMarker);
+        failed += runner.run("unavailableClearsPendingOnce", MaterialFinderCheck::unavailableClearsPendingOnce);
+        failed += runner.run("untrackedPositionIsIgnored", MaterialFinderCheck::untrackedPositionIsIgnored);
         return failed;
     }
 
@@ -56,5 +61,46 @@ public class MaterialFinderCheck
         assert MaterialFinder.match(missing, false, ContainerItemCounterCheck.container(named)).get(0).count == 4;
         Map<ItemType, Long> missingNbt = Collections.singletonMap(new ItemType(new ItemStack(Blocks.GLASS), false, true), 10L);
         assert MaterialFinder.match(missingNbt, true, ContainerItemCounterCheck.container(named)).isEmpty();
+    }
+
+    static void foundContentsMakeAndRemoveMarker()
+    {
+        MaterialFinder f = new MaterialFinder();
+        f.setMissingForTest(Collections.singletonMap(new ItemType(new ItemStack(Items.STICK), false, true), 5L), true);
+        long p = new BlockPos(1, 2, 3).toLong();
+        f.trackForTest(p);
+        assert f.isExpectedContainer(p) && f.getPendingCount() == 1;
+        f.setFoundContents(p, ContainerItemCounterCheck.container(new ItemStack(Items.STICK, 2)));
+        assert f.getMarkers().get(p).get(0).count == 2 && f.getPendingCount() == 0;
+        f.setFoundContents(p, ContainerItemCounterCheck.container(new ItemStack(Blocks.DIRT, 1)));
+        assert f.getMarkers().containsKey(p) == false;
+    }
+
+    static void nullContentsKeepPendingAndNoMarker()
+    {
+        MaterialFinder f = new MaterialFinder();
+        f.setMissingForTest(Collections.singletonMap(new ItemType(new ItemStack(Items.STICK), false, true), 5L), true);
+        long p = 7L;
+        f.trackForTest(p);
+        f.setFoundContents(p, null);
+        assert f.getMarkers().isEmpty() && f.getPendingCount() == 1;
+        f.setFoundContents(p, ContainerItemCounterCheck.container(new ItemStack(Items.STICK, 1)));
+        f.setFoundContents(p, null);
+        assert f.getMarkers().containsKey(p);
+    }
+
+    static void unavailableClearsPendingOnce()
+    {
+        MaterialFinder f = new MaterialFinder();
+        f.trackForTest(9L);
+        f.setContentsUnavailable(true);
+        assert f.getPendingCount() == 0 && f.isContentsUnavailable();
+    }
+
+    static void untrackedPositionIsIgnored()
+    {
+        MaterialFinder f = new MaterialFinder();
+        f.setFoundContents(42L, ContainerItemCounterCheck.container(new ItemStack(Items.STICK, 1)));
+        assert f.getMarkers().isEmpty() && f.isExpectedContainer(42L) == false;
     }
 }

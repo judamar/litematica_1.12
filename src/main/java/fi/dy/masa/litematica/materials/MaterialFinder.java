@@ -1,15 +1,209 @@
 package fi.dy.masa.litematica.materials;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import javax.annotation.Nullable;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
+import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import net.minecraft.world.World;
+import fi.dy.masa.malilib.overlay.message.MessageDispatcher;
 import fi.dy.masa.malilib.util.data.ItemType;
+import fi.dy.masa.malilib.util.game.wrap.GameUtils;
+import fi.dy.masa.litematica.data.DataManager;
+import fi.dy.masa.litematica.network.ContainerContentsFetcher;
+import fi.dy.masa.litematica.network.ContainerContentsTarget;
+import fi.dy.masa.litematica.schematic.verifier.ContainerContentsComparator;
 
 /** Finds the containers that hold the items a material list still misses */
-public class MaterialFinder
+public class MaterialFinder implements ContainerContentsTarget
 {
+    public static final MaterialFinder INSTANCE = new MaterialFinder();
+
+    private final LongOpenHashSet tracked = new LongOpenHashSet();
+    private final LongOpenHashSet pending = new LongOpenHashSet();
+    private final Long2ObjectOpenHashMap<List<Line>> markers = new Long2ObjectOpenHashMap<>();
+    private Map<ItemType, Long> missing = new HashMap<>();
+    private boolean checkNbt;
+    private boolean missingFixed;
+    private boolean contentsUnavailable;
+
+    MaterialFinder()
+    {
+    }
+
+    /** Reads the items the shown material list HUD still misses. Returns false if no such HUD is shown. */
+    private boolean readHudMissing()
+    {
+        if (this.missingFixed)
+        {
+            return true;
+        }
+
+        MaterialListBase list = DataManager.getContainerMaterialList();
+        boolean nbt = true;
+
+        if (list == null || list.getHudRenderer().getShouldRenderCustom() == false)
+        {
+            list = DataManager.getMaterialList();
+            nbt = false;
+        }
+
+        this.missing = new HashMap<>();
+
+        if (list != null && list.getHudRenderer().getShouldRenderCustom())
+        {
+            this.checkNbt = nbt;
+
+            for (MaterialListEntry e : list.getMissingMaterials(false))
+            {
+                long n = list.getMultipliedMissingCount(e) - e.getAvailableCount();
+
+                if (n > 0L)
+                {
+                    this.missing.put(e.getItemType(), n);
+                }
+            }
+        }
+
+        return this.missing.isEmpty() == false;
+    }
+
+    public void scan(World world, double x, double y, double z, int radius)
+    {
+        this.clear();
+
+        if (this.readHudMissing() == false)
+        {
+            this.message(false, "litematica.message.material_finder.nothing_missing");
+            return;
+        }
+
+        Long2ObjectOpenHashMap<List<BlockPos>> perChunk = new Long2ObjectOpenHashMap<>();
+        double maxDist = (double) radius * radius;
+
+        for (TileEntity te : new ArrayList<>(world.loadedTileEntityList))
+        {
+            BlockPos pos = te.getPos();
+
+            if (te.getDistanceSq(x, y, z) <= maxDist &&
+                ContainerContentsComparator.isCheckedContainer(te.writeToNBT(new NBTTagCompound())))
+            {
+                this.tracked.add(pos.toLong());
+                this.pending.add(pos.toLong());
+                perChunk.computeIfAbsent(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4), k -> new ArrayList<>()).add(pos);
+            }
+        }
+
+        perChunk.values().forEach(positions -> ContainerContentsFetcher.INSTANCE.queue(this, positions));
+    }
+
+    public void clear()
+    {
+        this.tracked.clear();
+        this.pending.clear();
+        this.markers.clear();
+        this.contentsUnavailable = false;
+    }
+
+    public Long2ObjectOpenHashMap<List<Line>> getMarkers()
+    {
+        return this.markers;
+    }
+
+    public int getPendingCount()
+    {
+        return this.pending.size();
+    }
+
+    public boolean isContentsUnavailable()
+    {
+        return this.contentsUnavailable;
+    }
+
+    @Override
+    public void setFoundContents(long posLong, @Nullable NBTTagCompound found)
+    {
+        if (this.tracked.contains(posLong) == false)
+        {
+            return;
+        }
+
+        if (found == null)
+        {
+            // An unread container keeps whatever marker it had
+            this.pending.add(posLong);
+            return;
+        }
+
+        this.pending.remove(posLong);
+        this.readHudMissing();
+        List<Line> lines = match(this.missing, this.checkNbt, found);
+
+        if (lines.isEmpty())
+        {
+            this.markers.remove(posLong);
+        }
+        else
+        {
+            this.markers.put(posLong, lines);
+        }
+    }
+
+    @Override
+    public void setContentsUnavailable(boolean unavailable)
+    {
+        boolean first = unavailable && this.contentsUnavailable == false;
+        this.contentsUnavailable = unavailable;
+
+        if (unavailable)
+        {
+            this.pending.clear();
+        }
+
+        if (first)
+        {
+            this.message(true, "litematica.message.material_finder.unavailable");
+        }
+    }
+
+    @Override
+    public boolean isExpectedContainer(long posLong)
+    {
+        return this.tracked.contains(posLong);
+    }
+
+    /** No message without a player, which also keeps the headless checks quiet */
+    private void message(boolean warning, String key)
+    {
+        EntityPlayer player = GameUtils.getClientPlayer();
+
+        if (player != null)
+        {
+            (warning ? MessageDispatcher.warning() : MessageDispatcher.generic()).translate(key);
+        }
+    }
+
+    void setMissingForTest(Map<ItemType, Long> missing, boolean checkNbt)
+    {
+        this.missing = missing;
+        this.checkNbt = checkNbt;
+        this.missingFixed = true;
+    }
+
+    void trackForTest(long posLong)
+    {
+        this.tracked.add(posLong);
+        this.pending.add(posLong);
+    }
+
     public static class Line
     {
         public final ItemType type;
@@ -39,7 +233,7 @@ public class MaterialFinder
         ContainerItemCounter.addNestedContents(container, nested);
 
         Object2LongOpenHashMap<ItemType> found = new Object2LongOpenHashMap<>();
-        Map<ItemType, Boolean> inShulker = new java.util.HashMap<>();
+        Map<ItemType, Boolean> inShulker = new HashMap<>();
 
         for (ItemType key : total.keySet())
         {

@@ -211,6 +211,7 @@ public class Configs
         public static final HotkeyedBooleanConfig BLOCK_INFO_LINES_RENDERING        = new HotkeyedBooleanConfig("blockInfoLines", true, "");
         public static final HotkeyedBooleanConfig BLOCK_INFO_OVERLAY_RENDERING      = new HotkeyedBooleanConfig("blockInfoOverlay", true, "");
         public static final HotkeyedBooleanConfig STATUS_INFO_HUD_RENDERING         = new HotkeyedBooleanConfig("statusInfoHud", false, "");
+        public static final HotkeyedBooleanConfig MATERIAL_FINDER                   = new HotkeyedBooleanConfig("materialFinder", false, "");
         public static final HotkeyedBooleanConfig VERIFIER_OVERLAY_RENDERING        = new HotkeyedBooleanConfig("verifierOverlay", true, "");
 
         public static final DoubleConfig  BLOCK_INFO_LINES_FONT_SCALE               = new DoubleConfig( "blockInfoLinesFontScale", 0.5, 0.0, 10.0);
@@ -219,6 +220,7 @@ public class Configs
         public static final IntegerConfig INFO_HUD_MAX_LINES                        = new IntegerConfig("infoHudMaxLines", 10, 1, 128);
         public static final Vec2iConfig   INFO_HUD_OFFSET                           = new Vec2iConfig(  "infoHudOffset", new Vec2i(1, 1));
         public static final DoubleConfig  INFO_HUD_SCALE                            = new DoubleConfig( "infoHudScale", 1.0, 0.1, 4.0);
+        public static final IntegerConfig MATERIAL_FINDER_RADIUS                    = new IntegerConfig("materialFinderRadius", 32, 1, 48);
         public static final IntegerConfig MATERIAL_LIST_HUD_MAX_LINES               = new IntegerConfig("materialListHudMaxLines", 10, 1, 128);
         public static final DoubleConfig  MATERIAL_LIST_HUD_SCALE                   = new DoubleConfig( "materialListHudScale", 1.0, 0.1, 4.0);
         public static final BooleanConfig CONTAINER_GHOST_ITEMS                     = new BooleanConfig("containerGhostItems", true);
@@ -242,6 +244,7 @@ public class Configs
                 BLOCK_INFO_LINES_RENDERING,
                 BLOCK_INFO_OVERLAY_RENDERING,
                 STATUS_INFO_HUD_RENDERING,
+                MATERIAL_FINDER,
                 VERIFIER_OVERLAY_RENDERING,
 
                 CONTAINER_GHOST_ITEMS,
@@ -263,6 +266,7 @@ public class Configs
                 INFO_HUD_MAX_LINES,
                 INFO_HUD_OFFSET,
                 INFO_HUD_SCALE,
+                MATERIAL_FINDER_RADIUS,
                 MATERIAL_LIST_HUD_MAX_LINES,
                 MATERIAL_LIST_HUD_SCALE,
                 TOOL_HUD_OFFSET,
@@ -275,6 +279,7 @@ public class Configs
                 BLOCK_INFO_LINES_RENDERING,
                 BLOCK_INFO_OVERLAY_RENDERING,
                 STATUS_INFO_HUD_RENDERING,
+                MATERIAL_FINDER,
                 VERIFIER_OVERLAY_RENDERING
         );
     }
