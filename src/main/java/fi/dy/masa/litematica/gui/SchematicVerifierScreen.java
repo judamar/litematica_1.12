@@ -218,6 +218,12 @@ public class SchematicVerifierScreen extends BaseListScreen<DataListWidget<Block
     {
         if (GuiUtils.getCurrentScreen() == this)
         {
+            // Container contents arrive after the verifier has finished
+            if (this.verifier.getStatus() == RunStatus.FINISHED)
+            {
+                this.getListWidget().refreshEntries();
+            }
+
             this.updateStatusLabel();
         }
     }
