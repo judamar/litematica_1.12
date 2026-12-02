@@ -22,4 +22,13 @@ public abstract class MixinGuiContainer extends net.minecraft.client.gui.GuiScre
 
         ContainerGhostItemRenderer.render((net.minecraft.client.gui.inventory.GuiContainer) (Object) this);
     }
+
+    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
+    private void toggleGhostItems(int mouseX, int mouseY, int mouseButton, CallbackInfo ci)
+    {
+        if (mouseButton == 0 && ContainerGhostItemRenderer.onMouseClicked(mouseX, mouseY))
+        {
+            ci.cancel();
+        }
+    }
 }

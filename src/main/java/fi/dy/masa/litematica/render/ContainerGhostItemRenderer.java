@@ -30,7 +30,10 @@ import fi.dy.masa.litematica.world.WorldSchematic;
 /** Shows the items that the schematic container has in an opened container GUI */
 public class ContainerGhostItemRenderer
 {
-    private static final int GHOST_FILL = 0xA0808080;
+    // Close to the slot background colour, so the ghost item shows only faintly
+    private static final int GHOST_FILL = 0xD08B8B8B;
+    private static int buttonX, buttonY, buttonW;
+    private static boolean buttonVisible;
     private static final int DIFFERENT_FILL = 0x80FF0000;
 
     public static void render(GuiContainer gui)
@@ -39,7 +42,9 @@ public class ContainerGhostItemRenderer
         WorldSchematic world = SchematicWorldHandler.getSchematicWorld();
 
         // The inventory screen is a GuiContainer too, and the container block that the player looks at is not its container
-        if (pos == null || world == null || Configs.InfoOverlays.CONTAINER_GHOST_ITEMS.getBooleanValue() == false ||
+        buttonVisible = false;
+
+        if (pos == null || world == null ||
             (gui instanceof GuiChest || gui instanceof GuiHopper || gui instanceof GuiDispenser || gui instanceof GuiShulkerBox) == false)
         {
             return;
@@ -68,6 +73,20 @@ public class ContainerGhostItemRenderer
         Minecraft mc = Minecraft.getMinecraft();
         int guiX = InventoryScreenUtils.getGuiPosX(gui);
         int guiY = InventoryScreenUtils.getGuiPosY(gui);
+        boolean enabled = Configs.InfoOverlays.CONTAINER_GHOST_ITEMS.getBooleanValue();
+        String label = enabled ? "Ghosts: \u00a7aON" : "Ghosts: \u00a7cOFF";
+        buttonW = mc.fontRenderer.getStringWidth(label) + 6;
+        buttonX = guiX + InventoryScreenUtils.getGuiSizeX(gui) - buttonW;
+        buttonY = guiY - 13;
+        buttonVisible = true;
+        Gui.drawRect(buttonX, buttonY, buttonX + buttonW, buttonY + 12, 0xC0000000);
+        mc.fontRenderer.drawStringWithShadow(label, buttonX + 3, buttonY + 2, 0xFFFFFFFF);
+
+        if (enabled == false)
+        {
+            GlStateManager.color(1f, 1f, 1f, 1f);
+            return;
+        }
 
         for (Slot slot : gui.inventorySlots.inventorySlots)
         {
@@ -99,6 +118,18 @@ public class ContainerGhostItemRenderer
         }
 
         GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    /** Toggles the ghost items when the on-screen button is clicked. Returns true if the click was used. */
+    public static boolean onMouseClicked(int mouseX, int mouseY)
+    {
+        if (buttonVisible && mouseX >= buttonX && mouseX < buttonX + buttonW && mouseY >= buttonY && mouseY < buttonY + 12)
+        {
+            Configs.InfoOverlays.CONTAINER_GHOST_ITEMS.toggleBooleanValue();
+            return true;
+        }
+
+        return false;
     }
 
     /**
