@@ -16,6 +16,30 @@ For compiled builds (= downloads), see:
 * For more up-to-date development builds: https://masa.dy.fi/mcmods/client_mods/
 * **Note:** Litematica also requires the malilib library mod! But on the other hand Fabric API is not needed.
 
+## This fork: container tools (judamar)
+This 0.31.4 LiteLoader build adds server-side NBT support and tools for the contents of containers.
+On a server they need the Carpet Aquarium Addition fork with `modLitematicaServerSave` enabled;
+in single player they read the world directly.
+
+* **Container Items** (material list screen, own button and HUD): counts the items inside the
+  schematic's containers, including shulker boxes inside chests and chest/hopper minecarts, with
+  `[Normal]`/`[Renamed]` labels. Items already placed in the world containers are not counted as
+  missing. The screen and HUD show pending reads, or "Contents unavailable on this server".
+* **Verifier, Wrong Contents:** with *Contents: ON* the Schematic Verifier also compares what is inside
+  each container (chest, trapped chest, hopper, dispenser, dropper, shulker box) where the block is
+  correct. *Compare: Counts* compares item totals, *Compare: Slots* compares slot by slot. Hover an
+  entry to see what is missing or extra. Closing a container re-checks it.
+* **Ghost items:** opening a schematic container (or chest/hopper minecart) shows the expected item in
+  each slot: yellow = missing, blue = partially filled, red = wrong. Hover a ghost for its tooltip.
+  The **Ghosts: ON/OFF** button above the GUI (config `containerGhostItems`) toggles them, and **Fill**
+  moves the needed items from your inventory into the missing and partial slots (never the red ones),
+  two clicks per tick.
+* **Material Finder:** hotkey/config `materialFinder` (Info Overlays, unbound by default). Scans the
+  containers within `materialFinderRadius` (default 32, max 48) once, and marks with a green box and
+  floating text the ones that hold items the material list HUD still shows as missing
+  (`(in shulker)` when they are inside a shulker box). Closing a container updates its marker.
+  It is turned off on every world change.
+
 ## Compiling
 * Clone the repository
 * Open a command prompt/terminal to the repository directory
