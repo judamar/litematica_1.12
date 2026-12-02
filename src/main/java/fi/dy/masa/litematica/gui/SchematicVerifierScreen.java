@@ -398,7 +398,7 @@ public class SchematicVerifierScreen extends BaseListScreen<DataListWidget<Block
     {
         // This also defines the order in the widget list
         public static final ImmutableList<VerifierResultType> CATEGORIES = ImmutableList.of(
-                VerifierResultType.WRONG_BLOCK, VerifierResultType.WRONG_STATE, VerifierResultType.MISSING,
+                VerifierResultType.WRONG_BLOCK, VerifierResultType.WRONG_STATE, VerifierResultType.WRONG_CONTENTS, VerifierResultType.MISSING,
                 VerifierResultType.EXTRA, VerifierResultType.CORRECT_STATE
         );
 
