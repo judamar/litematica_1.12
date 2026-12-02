@@ -24,6 +24,7 @@ public class ContainerDiscountCheck
         failed += runner.run("placedItemsFlattensShulkers", ContainerDiscountCheck::placedItemsFlattensShulkers);
         failed += runner.run("foundContentsLowerTheMissingCount", ContainerDiscountCheck::foundContentsLowerTheMissingCount);
         failed += runner.run("closingFindsDoubleChestNeighbours", ContainerDiscountCheck::closingFindsDoubleChestNeighbours);
+        failed += runner.run("unavailableAndPendingAreReported", ContainerDiscountCheck::unavailableAndPendingAreReported);
         return failed;
     }
 
@@ -91,5 +92,20 @@ public class ContainerDiscountCheck
         List<BlockPos> positions = ContainerContentsFetcher.positionsToRecheck(list, BlockPos.ORIGIN);
         assert positions.size() == 2 && positions.contains(BlockPos.ORIGIN.east()) : positions;
         assert ContainerContentsFetcher.positionsToRecheck(list, BlockPos.ORIGIN.up()).isEmpty();
+    }
+
+    static void unavailableAndPendingAreReported()
+    {
+        MaterialListContainers list = new MaterialListContainers(ContainerItemCounterCheck.placement());
+        assert list.isContentsUnavailable() == false;
+        long pos = BlockPos.ORIGIN.toLong();
+        list.setExpectedForTest(pos, ContainerItemCounterCheck.container(new ItemStack(Items.STICK, 3)));
+        assert list.getPendingContentsCount() == 1 : list.getPendingContentsCount();
+
+        list.setFoundContents(pos, ContainerItemCounterCheck.container(new ItemStack(Items.STICK, 1)));
+        assert list.getPendingContentsCount() == 0 : list.getPendingContentsCount();
+
+        list.setContentsUnavailable(true);
+        assert list.isContentsUnavailable();
     }
 }

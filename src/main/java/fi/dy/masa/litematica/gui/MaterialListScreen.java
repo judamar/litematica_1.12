@@ -277,6 +277,7 @@ public class MaterialListScreen extends BaseListScreen<DataListWidget<MaterialLi
 
     protected void updateProgressLabel()
     {
+        List<StyledTextLine> lines = new java.util.ArrayList<>();
         long total = this.materialList.getCountTotal();
 
         if (total != 0 && (this.materialList instanceof MaterialListAreaAnalyzer) == false)
@@ -286,8 +287,7 @@ public class MaterialListScreen extends BaseListScreen<DataListWidget<MaterialLi
 
             if (missing == 0 && mismatch == 0)
             {
-                String key = "litematica.label.material_list.progress.finished";
-                this.progressLabel.setLabelStyledTextLines(StyledTextLine.translate(key, total));
+                lines.add(StyledTextLine.translate("litematica.label.material_list.progress.finished", total));
             }
             else
             {
@@ -296,10 +296,28 @@ public class MaterialListScreen extends BaseListScreen<DataListWidget<MaterialLi
                 String pctMissing = format.format(((double) missing / (double) total) * 100);
                 String pctIncorrect = format.format(((double) mismatch / (double) total) * 100);
 
-                String key = "litematica.label.material_list.progress.incomplete";
-                StyledTextLine line = StyledTextLine.translate(key, total, pctDone, pctMissing, pctIncorrect);
-                this.progressLabel.setLabelStyledTextLines(line);
+                lines.add(StyledTextLine.translate("litematica.label.material_list.progress.incomplete", total, pctDone, pctMissing, pctIncorrect));
             }
+        }
+
+        if (this.materialList instanceof MaterialListContainers)
+        {
+            // Refreshed when the contents arrive, as MaterialListContainers rebuilds its entries then
+            MaterialListContainers list = (MaterialListContainers) this.materialList;
+
+            if (list.isContentsUnavailable())
+            {
+                lines.add(StyledTextLine.translate("litematica.label.container_material_list.contents_unavailable"));
+            }
+            else if (list.getPendingContentsCount() > 0)
+            {
+                lines.add(StyledTextLine.translate("litematica.label.container_material_list.contents_pending", list.getPendingContentsCount()));
+            }
+        }
+
+        if (lines.isEmpty() == false)
+        {
+            this.progressLabel.setLabelStyledTextLines(lines);
         }
     }
 }

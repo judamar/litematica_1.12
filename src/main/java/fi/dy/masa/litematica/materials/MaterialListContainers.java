@@ -10,6 +10,7 @@ import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import com.google.common.collect.ImmutableList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
@@ -46,6 +47,7 @@ public class MaterialListContainers extends MaterialListBase implements Containe
     private final Long2ObjectOpenHashMap<NBTTagCompound> expected = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<Object2LongOpenHashMap<ItemType>> placedByPos = new Long2ObjectOpenHashMap<>();
     private Object2LongOpenHashMap<ItemType> counts = new Object2LongOpenHashMap<>();
+    private final LongOpenHashSet pendingContainers = new LongOpenHashSet();
     private boolean contentsUnavailable;
 
     public MaterialListContainers(ISchematic schematic, Collection<String> regions)
@@ -109,7 +111,15 @@ public class MaterialListContainers extends MaterialListBase implements Containe
     @Override
     public String getHudTitle()
     {
-        return StringUtils.translate("litematica.title.hud.container_material_list");
+        String title = StringUtils.translate("litematica.title.hud.container_material_list");
+
+        if (this.contentsUnavailable)
+        {
+            return title + StringUtils.translate("litematica.title.hud.container_material_list.unavailable");
+        }
+
+        return this.pendingContainers.isEmpty() ? title :
+               title + StringUtils.translate("litematica.title.hud.container_material_list.pending", this.pendingContainers.size());
     }
 
     @Override
@@ -118,6 +128,7 @@ public class MaterialListContainers extends MaterialListBase implements Containe
         this.counts = ContainerItemCounter.countSchematic(this.schematic, this.regions.get(), this.includeEntities);
         this.expected.clear();
         this.placedByPos.clear();
+        this.pendingContainers.clear();
 
         if (this.placement != null)
         {
@@ -147,6 +158,7 @@ public class MaterialListContainers extends MaterialListBase implements Containe
             if (ContainerContentsComparator.isCheckedContainer(tag) && this.isInPlacement(pos))
             {
                 this.expected.put(pos.toLong(), tag);
+                this.pendingContainers.add(pos.toLong());
                 perChunk.computeIfAbsent(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4), k -> new ArrayList<>()).add(pos);
             }
         }
@@ -186,9 +198,11 @@ public class MaterialListContainers extends MaterialListBase implements Containe
         if (found == null)
         {
             this.placedByPos.remove(posLong);
+            this.pendingContainers.add(posLong);
         }
         else
         {
+            this.pendingContainers.remove(posLong);
             this.placedByPos.put(posLong, ContainerItemCounter.placedItems(expectedTag, found));
         }
 
@@ -200,6 +214,17 @@ public class MaterialListContainers extends MaterialListBase implements Containe
     public void setContentsUnavailable(boolean unavailable)
     {
         this.contentsUnavailable = unavailable;
+        this.rebuildEntries(); // refreshes the screen label and the HUD
+    }
+
+    public boolean isContentsUnavailable()
+    {
+        return this.contentsUnavailable;
+    }
+
+    public int getPendingContentsCount()
+    {
+        return this.pendingContainers.size();
     }
 
     @Override
@@ -211,6 +236,7 @@ public class MaterialListContainers extends MaterialListBase implements Containe
     void setExpectedForTest(long posLong, NBTTagCompound tag)
     {
         this.expected.put(posLong, tag);
+        this.pendingContainers.add(posLong);
     }
 
     private void rebuildEntries()
