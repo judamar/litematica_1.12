@@ -15,6 +15,7 @@ import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.world.World;
 import fi.dy.masa.malilib.overlay.message.MessageDispatcher;
+import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.data.ItemType;
 import fi.dy.masa.malilib.util.game.wrap.GameUtils;
 import fi.dy.masa.litematica.data.DataManager;
@@ -202,6 +203,26 @@ public class MaterialFinder implements ContainerContentsTarget
     {
         this.tracked.add(posLong);
         this.pending.add(posLong);
+    }
+
+    /** The marker text: the three most numerous items, then how many more there are */
+    public static List<String> textLines(List<Line> lines)
+    {
+        List<String> text = new ArrayList<>();
+
+        for (int i = 0; i < Math.min(3, lines.size()); ++i)
+        {
+            Line line = lines.get(i);
+            String s = line.type.getStack().getDisplayName() + " x" + line.count;
+            text.add(line.inShulker ? s + " " + StringUtils.translate("litematica.label.material_finder.in_shulker") : s);
+        }
+
+        if (lines.size() > 3)
+        {
+            text.add(StringUtils.translate("litematica.label.material_finder.more", lines.size() - 3));
+        }
+
+        return text;
     }
 
     public static class Line

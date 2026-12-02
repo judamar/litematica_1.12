@@ -5,6 +5,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
+import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import com.google.common.collect.ImmutableMap;
 import org.lwjgl.opengl.GL11;
 import net.minecraft.block.Block;
@@ -12,8 +14,10 @@ import net.minecraft.block.material.Material;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BufferBuilder;
+import net.minecraft.client.renderer.EntityRenderer;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.entity.RenderManager;
 import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 import net.minecraft.entity.Entity;
 import net.minecraft.init.Blocks;
@@ -40,6 +44,7 @@ import fi.dy.masa.litematica.config.Configs.Visuals;
 import fi.dy.masa.litematica.config.Hotkeys;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.gui.widget.SchematicVerifierBlockInfoWidget;
+import fi.dy.masa.litematica.materials.MaterialFinder;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacementManager;
 import fi.dy.masa.litematica.schematic.placement.SubRegionPlacement.RequiredEnabled;
@@ -326,6 +331,62 @@ public class OverlayRenderer
                 RenderUtils.renderBlockOutline(pos2, expand, lineWidthBlockBox, color2, renderViewEntity, partialTicks);
             }
         }
+    }
+
+    public void renderMaterialFinder(float partialTicks)
+    {
+        Long2ObjectOpenHashMap<List<MaterialFinder.Line>> markers = MaterialFinder.INSTANCE.getMarkers();
+        Entity camera = GameUtils.getCameraEntity();
+
+        if (markers.isEmpty() || camera == null)
+        {
+            return;
+        }
+
+        Minecraft mc = GameUtils.getClient();
+        RenderManager rm = mc.getRenderManager();
+        Color4f color = Color4f.fromColor(0x30FF30, 1f);
+
+        GlStateManager.disableDepth();
+        GlStateManager.depthMask(false);
+        GlStateManager.disableLighting();
+        GlStateManager.disableTexture2D();
+        GlStateManager.pushMatrix();
+        fi.dy.masa.malilib.render.RenderUtils.setupBlend();
+
+        for (Long2ObjectMap.Entry<List<MaterialFinder.Line>> entry : markers.long2ObjectEntrySet())
+        {
+            RenderUtils.renderBlockOutline(BlockPos.fromLong(entry.getLongKey()), 0.002f, 2f, color, camera, partialTicks);
+        }
+
+        GlStateManager.popMatrix();
+        GlStateManager.enableTexture2D();
+
+        for (Long2ObjectMap.Entry<List<MaterialFinder.Line>> entry : markers.long2ObjectEntrySet())
+        {
+            BlockPos pos = BlockPos.fromLong(entry.getLongKey());
+            double x = pos.getX() + 0.5 - rm.viewerPosX;
+            double y = pos.getY() + 1.4 - rm.viewerPosY;
+            double z = pos.getZ() + 0.5 - rm.viewerPosZ;
+
+            if (x * x + y * y + z * z > 64 * 64)
+            {
+                continue;
+            }
+
+            List<String> text = MaterialFinder.textLines(entry.getValue());
+
+            for (int i = 0; i < text.size(); ++i)
+            {
+                // The first line is the highest
+                EntityRenderer.drawNameplate(mc.fontRenderer, text.get(i), (float) x, (float) y, (float) z,
+                                             (i - (text.size() - 1)) * 10, rm.playerViewY, rm.playerViewX, false, false);
+            }
+        }
+
+        GlStateManager.enableDepth();
+        GlStateManager.depthMask(true);
+        GlStateManager.enableLighting();
     }
 
     public void renderSchematicVerifierMismatches(float partialTicks)

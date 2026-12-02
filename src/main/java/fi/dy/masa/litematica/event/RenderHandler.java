@@ -38,6 +38,11 @@ public class RenderHandler implements PostGameOverlayRenderer, PostWorldRenderer
                 OverlayRenderer.getInstance().renderSchematicVerifierMismatches(tickDelta);
             }
 
+            if (Configs.InfoOverlays.MATERIAL_FINDER.getBooleanValue())
+            {
+                OverlayRenderer.getInstance().renderMaterialFinder(tickDelta);
+            }
+
             if (Configs.Visuals.RENDER_COLLIDING_BLOCK_AT_CURSOR.getBooleanValue())
             {
                 boolean render = Configs.Visuals.SCHEMATIC_BLOCKS_RENDERING.getBooleanValue() &&

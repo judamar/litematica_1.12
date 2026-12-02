@@ -1,5 +1,6 @@
 package fi.dy.masa.litematica.materials;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -10,6 +11,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.math.BlockPos;
+import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.data.ItemType;
 
 /** Run from ContainerItemCounterCheck, with: build-env/build.sh checkContainerItems */
@@ -28,6 +30,7 @@ public class MaterialFinderCheck
         failed += runner.run("nullContentsKeepPendingAndNoMarker", MaterialFinderCheck::nullContentsKeepPendingAndNoMarker);
         failed += runner.run("unavailableClearsPendingOnce", MaterialFinderCheck::unavailableClearsPendingOnce);
         failed += runner.run("untrackedPositionIsIgnored", MaterialFinderCheck::untrackedPositionIsIgnored);
+        failed += runner.run("textLinesCapAtThreeWithMore", MaterialFinderCheck::textLinesCapAtThreeWithMore);
         return failed;
     }
 
@@ -102,5 +105,20 @@ public class MaterialFinderCheck
         MaterialFinder f = new MaterialFinder();
         f.setFoundContents(42L, ContainerItemCounterCheck.container(new ItemStack(Items.STICK, 1)));
         assert f.getMarkers().isEmpty() && f.isExpectedContainer(42L) == false;
+    }
+
+    static void textLinesCapAtThreeWithMore()
+    {
+        List<MaterialFinder.Line> l = new ArrayList<>();
+
+        for (int i = 0; i < 5; ++i)
+        {
+            l.add(new MaterialFinder.Line(new ItemType(new ItemStack(Items.STICK), false, true), 10 - i, i == 0));
+        }
+
+        List<String> t = MaterialFinder.textLines(l);
+        assert t.size() == 4 && t.get(0).contains(" x10 ") && t.get(0).endsWith(StringUtils.translate("litematica.label.material_finder.in_shulker")) : t;
+        assert t.get(1).endsWith(" x9") && t.get(3).equals(StringUtils.translate("litematica.label.material_finder.more", 2)) : t;
+        assert MaterialFinder.textLines(l.subList(0, 2)).size() == 2;
     }
 }
