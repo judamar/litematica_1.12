@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import javax.annotation.Nullable;
 import io.netty.buffer.Unpooled;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -19,6 +21,7 @@ import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.PacketBuffer;
 import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumFacing;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.RayTraceResult;
 import net.minecraft.world.World;
@@ -154,11 +157,53 @@ public class ContainerContentsFetcher
             BlockPos pos = this.openedContainerPos;
             SchematicVerifier verifier = SchematicVerifierManager.INSTANCE.getSelectedVerifier();
 
-            if (pos != null && verifier != null && verifier.isContentsCheckEnabled() && verifier.isExpectedContainer(pos.toLong()))
+            if (pos != null && verifier != null && verifier.isContentsCheckEnabled())
             {
-                this.queue(verifier, Collections.singletonList(pos));
+                this.queue(verifier, positionsToRecheck(verifier, pos));
             }
         }
+    }
+
+    /** The closed container, plus its horizontal neighbours that are tracked too, for the other half of a double chest */
+    public static List<BlockPos> positionsToRecheck(SchematicVerifier verifier, BlockPos pos)
+    {
+        List<BlockPos> list = new ArrayList<>();
+
+        if (verifier.isExpectedContainer(pos.toLong()))
+        {
+            list.add(pos);
+
+            for (EnumFacing side : EnumFacing.Plane.HORIZONTAL)
+            {
+                BlockPos neighbor = pos.offset(side);
+
+                if (verifier.isExpectedContainer(neighbor.toLong()))
+                {
+                    list.add(neighbor);
+                }
+            }
+        }
+
+        return list;
+    }
+
+    /** Never reads an unloaded position, so that the server world is not made to load chunks from the client thread */
+    public static Long2ObjectOpenHashMap<NBTTagCompound> readContents(Collection<BlockPos> positions, Predicate<BlockPos> isLoaded,
+                                                                     Function<BlockPos, NBTTagCompound> reader)
+    {
+        Long2ObjectOpenHashMap<NBTTagCompound> found = new Long2ObjectOpenHashMap<>();
+
+        for (BlockPos pos : positions)
+        {
+            NBTTagCompound tag = isLoaded.test(pos) ? reader.apply(pos) : null;
+
+            if (tag != null)
+            {
+                found.put(pos.toLong(), tag);
+            }
+        }
+
+        return found;
     }
 
     protected void readLocally(Minecraft mc)
@@ -169,17 +214,11 @@ public class ContainerContentsFetcher
         while (world != null && count < LOCAL_POSITIONS_PER_TICK && this.queue.isEmpty() == false)
         {
             Batch batch = this.queue.poll();
-            Long2ObjectOpenHashMap<NBTTagCompound> found = new Long2ObjectOpenHashMap<>();
-
-            for (BlockPos pos : batch.positions)
-            {
-                TileEntity te = world.getTileEntity(pos);
-
-                if (te != null)
-                {
-                    found.put(pos.toLong(), te.writeToNBT(new NBTTagCompound()));
-                }
-            }
+            final World w = world;
+            Long2ObjectOpenHashMap<NBTTagCompound> found = readContents(batch.positions, pos -> w.isBlockLoaded(pos, false), pos -> {
+                TileEntity te = w.getTileEntity(pos);
+                return te != null ? te.writeToNBT(new NBTTagCompound()) : null;
+            });
 
             applyResults(batch.verifier, batch.positions, found);
             count += batch.positions.size();

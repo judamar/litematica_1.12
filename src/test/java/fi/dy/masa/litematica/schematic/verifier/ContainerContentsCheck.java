@@ -50,6 +50,9 @@ public class ContainerContentsCheck
         failed += runner.run("parseResponseMapsRelativePositions", ContainerContentsCheck::parseResponseMapsRelativePositions);
         failed += runner.run("unloadedChunkIsPending", ContainerContentsCheck::unloadedChunkIsPending);
         failed += runner.run("failuresStopRequests", ContainerContentsCheck::failuresStopRequests);
+        failed += runner.run("closingDoubleChestRechecksBothHalves", ContainerContentsCheck::closingDoubleChestRechecksBothHalves);
+        failed += runner.run("localReadSkipsUnloadedPositions", ContainerContentsCheck::localReadSkipsUnloadedPositions);
+        failed += runner.run("manyChunksStayFast", ContainerContentsCheck::manyChunksStayFast);
         return failed;
     }
 
@@ -282,6 +285,58 @@ public class ContainerContentsCheck
         fetcher.expire(1000L + 6000L);
         assert v.isContentsUnavailable();
         assert fetcher.getQueuedCount() == 0 : fetcher.getQueuedCount();
+    }
+
+    static void closingDoubleChestRechecksBothHalves()
+    {
+        SchematicVerifier v = verifier(new ArrayList<>(), chest(0, stick(5)));
+        BlockPos other = CHEST_POS.east();
+        Long2ObjectOpenHashMap<Pair<IBlockState, NBTTagCompound>> containers = new Long2ObjectOpenHashMap<>();
+        containers.put(CHEST_POS.toLong(), Pair.of(Blocks.CHEST.getDefaultState(), chest(0, stick(5))));
+        containers.put(other.toLong(), Pair.of(Blocks.CHEST.getDefaultState(), chest(0, stick(5))));
+        v.addExpectedContainers(CHUNK, containers);
+
+        List<BlockPos> list = ContainerContentsFetcher.positionsToRecheck(v, CHEST_POS);
+        assert list.size() == 2 && list.contains(CHEST_POS) && list.contains(other) : list;
+        assert ContainerContentsFetcher.positionsToRecheck(v, new BlockPos(9, 64, 9)).isEmpty();
+    }
+
+    static void localReadSkipsUnloadedPositions()
+    {
+        BlockPos loaded = new BlockPos(1, 64, 1);
+        BlockPos unloaded = new BlockPos(100, 64, 100);
+        Long2ObjectOpenHashMap<NBTTagCompound> found = ContainerContentsFetcher.readContents(
+                Arrays.asList(loaded, unloaded), loaded::equals,
+                pos -> {
+                    if (pos.equals(loaded) == false) { throw new AssertionError("read an unloaded position " + pos); }
+                    return chest(0, stick(1));
+                });
+        assert found.size() == 1 && found.containsKey(loaded.toLong()) : found;
+    }
+
+    static void manyChunksStayFast()
+    {
+        SchematicVerifier v = new SchematicVerifier();
+        v.setContentsRequester(positions -> {});
+        v.toggleContentsCheck();
+        IBlockState chest = Blocks.CHEST.getDefaultState();
+        long start = System.nanoTime();
+
+        for (int cx = 0; cx < 4000; ++cx)
+        {
+            Long2ObjectOpenHashMap<Pair<IBlockState, NBTTagCompound>> containers = new Long2ObjectOpenHashMap<>();
+
+            for (int i = 0; i < 10; ++i)
+            {
+                containers.put(new BlockPos(cx * 16 + i, 64, 0).toLong(), Pair.of(chest, (NBTTagCompound) null));
+            }
+
+            v.addExpectedContainers(new ChunkPos(cx, 0), containers);
+        }
+
+        long ms = (System.nanoTime() - start) / 1000000L;
+        assert v.getPendingContentsCount() == 40000 : v.getPendingContentsCount();
+        assert ms < 1000 : ms + " ms";
     }
 
     private static NBTTagCompound withId(String id)
