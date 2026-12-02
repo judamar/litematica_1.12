@@ -147,6 +147,12 @@ public class DataManager implements DirectoryCache
         getInstance().containerMaterialList = materialList;
     }
 
+    @Nullable
+    public static MaterialListContainers getContainerMaterialList()
+    {
+        return getInstance().containerMaterialList;
+    }
+
     public static void onPlacementRemoved(SchematicPlacementUnloaded placement)
     {
         MaterialListContainers materialList = getInstance().containerMaterialList;

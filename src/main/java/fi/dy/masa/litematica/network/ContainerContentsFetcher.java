@@ -50,11 +50,11 @@ public class ContainerContentsFetcher
 
     public static class Batch
     {
-        protected final SchematicVerifier verifier;
+        protected final ContainerContentsTarget verifier;
         protected final List<BlockPos> positions;
         protected final int[] bounds;
 
-        protected Batch(SchematicVerifier verifier, List<BlockPos> positions)
+        protected Batch(ContainerContentsTarget verifier, List<BlockPos> positions)
         {
             this.verifier = verifier;
             this.positions = positions;
@@ -81,7 +81,7 @@ public class ContainerContentsFetcher
     protected boolean containerOpen;
     @Nullable protected BlockPos openedContainerPos;
 
-    public void queue(SchematicVerifier verifier, Collection<BlockPos> positions)
+    public void queue(ContainerContentsTarget verifier, Collection<BlockPos> positions)
     {
         if (positions.isEmpty())
         {
@@ -125,6 +125,12 @@ public class ContainerContentsFetcher
         this.openedContainerPos = null;
     }
 
+    @Nullable
+    public BlockPos getOpenedContainerPos()
+    {
+        return this.openedContainerPos;
+    }
+
     public int getQueuedCount()
     {
         return this.queue.size();
@@ -165,7 +171,7 @@ public class ContainerContentsFetcher
     }
 
     /** The closed container, plus its horizontal neighbours that are tracked too, for the other half of a double chest */
-    public static List<BlockPos> positionsToRecheck(SchematicVerifier verifier, BlockPos pos)
+    public static List<BlockPos> positionsToRecheck(ContainerContentsTarget verifier, BlockPos pos)
     {
         List<BlockPos> list = new ArrayList<>();
 
@@ -290,7 +296,7 @@ public class ContainerContentsFetcher
     }
 
     /** Positions without a tile entity in the answer (for example in a chunk the server has unloaded) stay pending */
-    public static void applyResults(SchematicVerifier verifier, Collection<BlockPos> positions, Long2ObjectOpenHashMap<NBTTagCompound> found)
+    public static void applyResults(ContainerContentsTarget verifier, Collection<BlockPos> positions, Long2ObjectOpenHashMap<NBTTagCompound> found)
     {
         for (BlockPos pos : positions)
         {

@@ -53,6 +53,7 @@ public class ContainerContentsCheck
         failed += runner.run("closingDoubleChestRechecksBothHalves", ContainerContentsCheck::closingDoubleChestRechecksBothHalves);
         failed += runner.run("localReadSkipsUnloadedPositions", ContainerContentsCheck::localReadSkipsUnloadedPositions);
         failed += runner.run("manyChunksStayFast", ContainerContentsCheck::manyChunksStayFast);
+        failed += runner.run("fetcherAcceptsAnyTarget", ContainerContentsCheck::fetcherAcceptsAnyTarget);
         return failed;
     }
 
@@ -299,6 +300,21 @@ public class ContainerContentsCheck
         List<BlockPos> list = ContainerContentsFetcher.positionsToRecheck(v, CHEST_POS);
         assert list.size() == 2 && list.contains(CHEST_POS) && list.contains(other) : list;
         assert ContainerContentsFetcher.positionsToRecheck(v, new BlockPos(9, 64, 9)).isEmpty();
+    }
+
+    static void fetcherAcceptsAnyTarget()
+    {
+        List<Long> seen = new ArrayList<>();
+        fi.dy.masa.litematica.network.ContainerContentsTarget target = new fi.dy.masa.litematica.network.ContainerContentsTarget()
+        {
+            public void setFoundContents(long posLong, NBTTagCompound found) { seen.add(found == null ? -posLong : posLong); }
+            public void setContentsUnavailable(boolean unavailable) {}
+            public boolean isExpectedContainer(long posLong) { return true; }
+        };
+        Long2ObjectOpenHashMap<NBTTagCompound> found = new Long2ObjectOpenHashMap<>();
+        found.put(CHEST_POS.toLong(), chest());
+        ContainerContentsFetcher.applyResults(target, Arrays.asList(CHEST_POS, CHEST_POS.east()), found);
+        assert seen.equals(Arrays.asList(CHEST_POS.toLong(), -CHEST_POS.east().toLong())) : seen;
     }
 
     static void localReadSkipsUnloadedPositions()

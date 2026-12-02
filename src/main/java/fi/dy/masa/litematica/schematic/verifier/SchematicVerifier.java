@@ -40,7 +40,7 @@ import fi.dy.masa.litematica.task.SchematicVerifierTask;
 import fi.dy.masa.litematica.util.BlockInfoListType;
 import fi.dy.masa.litematica.util.PositionUtils;
 
-public class SchematicVerifier implements IInfoHudRenderer
+public class SchematicVerifier implements IInfoHudRenderer, fi.dy.masa.litematica.network.ContainerContentsTarget
 {
     public static final IBlockState AIR = Blocks.AIR.getDefaultState();
 
