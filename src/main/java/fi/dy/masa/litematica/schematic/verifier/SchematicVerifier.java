@@ -6,7 +6,9 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import javax.annotation.Nullable;
+import org.apache.commons.lang3.tuple.Pair;
 import com.google.common.collect.ArrayListMultimap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -15,6 +17,7 @@ import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
+import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import fi.dy.masa.malilib.listener.EventListener;
@@ -71,6 +74,14 @@ public class SchematicVerifier implements IInfoHudRenderer
     protected boolean selectedClosestPositionsDirty;
     protected boolean selectedPairsDirty;
     protected boolean selectedPositionsDirty;
+
+    protected final Long2ObjectOpenHashMap<Pair<IBlockState, NBTTagCompound>> expectedContainers = new Long2ObjectOpenHashMap<>();
+    protected final Long2ObjectOpenHashMap<NBTTagCompound> foundContainers = new Long2ObjectOpenHashMap<>();
+    protected final LongOpenHashSet pendingContainers = new LongOpenHashSet();
+    protected Consumer<Collection<BlockPos>> contentsRequester = (positions) -> {};
+    protected boolean contentsCheck;
+    protected boolean contentsUnavailable;
+    protected boolean slotMode;
 
     public SchematicVerifier()
     {
@@ -335,7 +346,7 @@ public class SchematicVerifier implements IInfoHudRenderer
 
         for (BlockStatePair pair : this.countsPerPair.keySet())
         {
-            if (pair.expectedState != AIR)
+            if (pair.expectedState != AIR && pair.type != VerifierResultType.WRONG_CONTENTS)
             {
                 int count = this.countsPerPair.getInt(pair);
                 totalBlocks += count;
@@ -415,6 +426,161 @@ public class SchematicVerifier implements IInfoHudRenderer
         }
     }
 
+    public void setContentsRequester(Consumer<Collection<BlockPos>> requester)
+    {
+        this.contentsRequester = requester;
+    }
+
+    public boolean isContentsCheckEnabled()
+    {
+        return this.contentsCheck;
+    }
+
+    public void toggleContentsCheck()
+    {
+        this.contentsCheck = ! this.contentsCheck;
+        this.reset();
+    }
+
+    public boolean isSlotMode()
+    {
+        return this.slotMode;
+    }
+
+    public void toggleSlotMode()
+    {
+        this.slotMode = ! this.slotMode;
+
+        for (long posLong : this.foundContainers.keySet().toLongArray())
+        {
+            this.applyContentsResult(posLong);
+        }
+    }
+
+    public int getPendingContentsCount()
+    {
+        return this.pendingContainers.size();
+    }
+
+    public boolean isContentsUnavailable()
+    {
+        return this.contentsUnavailable;
+    }
+
+    public void setContentsUnavailable(boolean unavailable)
+    {
+        this.contentsUnavailable = unavailable;
+        this.onDataChanged();
+    }
+
+    public boolean isExpectedContainer(long posLong)
+    {
+        return this.expectedContainers.containsKey(posLong);
+    }
+
+    /**
+     * Called after addBlockResultsFromWorld() for the same chunk, with the schematic containers
+     * whose block was correct. Replaces the earlier containers of that chunk and requests their contents.
+     */
+    public void addExpectedContainers(ChunkPos chunkPos, Long2ObjectOpenHashMap<Pair<IBlockState, NBTTagCompound>> expectedByPos)
+    {
+        if (this.contentsCheck == false)
+        {
+            return;
+        }
+
+        for (long posLong : this.expectedContainers.keySet().toLongArray())
+        {
+            BlockPos pos = BlockPos.fromLong(posLong);
+
+            if ((pos.getX() >> 4) == chunkPos.x && (pos.getZ() >> 4) == chunkPos.z)
+            {
+                this.expectedContainers.remove(posLong);
+                this.foundContainers.remove(posLong);
+                this.pendingContainers.remove(posLong);
+            }
+        }
+
+        if (expectedByPos.isEmpty() == false)
+        {
+            ArrayList<BlockPos> positions = new ArrayList<>();
+
+            for (long posLong : expectedByPos.keySet())
+            {
+                this.expectedContainers.put(posLong, expectedByPos.get(posLong));
+                this.pendingContainers.add(posLong);
+                positions.add(BlockPos.fromLong(posLong));
+            }
+
+            this.contentsRequester.accept(positions);
+        }
+
+        this.onDataChanged();
+    }
+
+    /** The world contents of an expected container, or null if they are not known (stays pending) */
+    public void setFoundContents(long posLong, @Nullable NBTTagCompound found)
+    {
+        if (this.expectedContainers.containsKey(posLong) == false)
+        {
+            return;
+        }
+
+        if (found == null)
+        {
+            this.foundContainers.remove(posLong);
+            this.pendingContainers.add(posLong);
+        }
+        else
+        {
+            this.foundContainers.put(posLong, found);
+            this.pendingContainers.remove(posLong);
+        }
+
+        this.applyContentsResult(posLong);
+    }
+
+    protected void applyContentsResult(long posLong)
+    {
+        BlockPos pos = BlockPos.fromLong(posLong);
+        Object2ObjectOpenHashMap<BlockStatePair, IntArrayList> results = this.resultsPerChunk.get(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+        Pair<IBlockState, NBTTagCompound> expected = this.expectedContainers.get(posLong);
+
+        if (results == null || expected == null)
+        {
+            return;
+        }
+
+        results.remove(new ContainerContentsPair(expected.getLeft(), posLong, Collections.emptyList()));
+        NBTTagCompound found = this.foundContainers.get(posLong);
+
+        if (found != null)
+        {
+            ContainerContentsComparator.Result result = ContainerContentsComparator.compare(expected.getRight(), found, this.slotMode);
+
+            if (result.outcome == ContainerContentsComparator.Outcome.DIFFERENT)
+            {
+                IntArrayList list = new IntArrayList();
+                list.add(fi.dy.masa.malilib.util.position.PositionUtils.getPackedChunkRelativePosition(pos));
+                results.put(new ContainerContentsPair(expected.getLeft(), posLong, result.lines), list);
+            }
+        }
+
+        this.onDataChanged();
+    }
+
+    protected void onDataChanged()
+    {
+        this.countsDirty = true;
+        this.selectedPairsDirty = true;
+        this.selectedPositionsDirty = true;
+
+        if (this.statusChangeListener != null)
+        {
+            this.statusChangeListener.onEvent();
+        }
+    }
+
     public List<BlockStatePairCount> getNonIgnoredBlockPairs()
     {
         this.updateCountsIfDirty();
@@ -453,6 +619,11 @@ public class SchematicVerifier implements IInfoHudRenderer
 
         this.allSelectedPositions.clear();
         this.closestSelectedPositions.clear();
+
+        this.expectedContainers.clear();
+        this.foundContainers.clear();
+        this.pendingContainers.clear();
+        this.contentsUnavailable = false;
 
         this.status = RunStatus.STOPPED;
     }

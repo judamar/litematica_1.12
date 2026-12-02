@@ -13,11 +13,13 @@ public enum VerifierResultType
     EXTRA         ("litematica.name.schematic_verifier.extra",         Configs.Colors.VERIFIER_EXTRA),
     MISSING       ("litematica.name.schematic_verifier.missing",       Configs.Colors.VERIFIER_MISSING),
     WRONG_BLOCK   ("litematica.name.schematic_verifier.wrong_blocks",  Configs.Colors.VERIFIER_WRONG_BLOCK),
-    WRONG_STATE   ("litematica.name.schematic_verifier.wrong_state",   Configs.Colors.VERIFIER_WRONG_STATE);
+    WRONG_STATE   ("litematica.name.schematic_verifier.wrong_state",   Configs.Colors.VERIFIER_WRONG_STATE),
+    WRONG_CONTENTS("litematica.name.schematic_verifier.wrong_contents", Configs.Colors.VERIFIER_WRONG_CONTENTS);
 
     public static final ImmutableList<VerifierResultType> INCORRECT_TYPES = ImmutableList.of(
             VerifierResultType.WRONG_BLOCK,
             VerifierResultType.WRONG_STATE,
+            VerifierResultType.WRONG_CONTENTS,
             VerifierResultType.MISSING,
             VerifierResultType.EXTRA
     );
@@ -25,6 +27,7 @@ public enum VerifierResultType
     public static final ImmutableList<VerifierResultType> SELECTABLE_CATEGORIES = ImmutableList.of(
             VerifierResultType.WRONG_BLOCK,
             VerifierResultType.WRONG_STATE,
+            VerifierResultType.WRONG_CONTENTS,
             VerifierResultType.MISSING,
             VerifierResultType.EXTRA,
             VerifierResultType.CORRECT_STATE

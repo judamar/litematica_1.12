@@ -1,11 +1,22 @@
 package fi.dy.masa.litematica.schematic.verifier;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import org.apache.commons.lang3.tuple.Pair;
+import it.unimi.dsi.fastutil.ints.IntArrayList;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
+import fi.dy.masa.malilib.util.position.PositionUtils;
 import fi.dy.masa.litematica.schematic.verifier.ContainerContentsComparator.Outcome;
 import fi.dy.masa.litematica.schematic.verifier.ContainerContentsComparator.Result;
 
@@ -26,6 +37,13 @@ public class ContainerContentsCheck
         failed += runner.run("emptyItemsMeansEmpty", ContainerContentsCheck::emptyItemsMeansEmpty);
         failed += runner.run("lootTableBothEmptyIsEqual", ContainerContentsCheck::lootTableBothEmptyIsEqual);
         failed += runner.run("onlyPlainInventories", ContainerContentsCheck::onlyPlainInventories);
+        failed += runner.run("wrongContentsAreCounted", ContainerContentsCheck::wrongContentsAreCounted);
+        failed += runner.run("fixedContainerIsCleared", ContainerContentsCheck::fixedContainerIsCleared);
+        failed += runner.run("nullFoundStaysPending", ContainerContentsCheck::nullFoundStaysPending);
+        failed += runner.run("statusTotalsIgnoreContents", ContainerContentsCheck::statusTotalsIgnoreContents);
+        failed += runner.run("slotModeToggleRecompares", ContainerContentsCheck::slotModeToggleRecompares);
+        failed += runner.run("recheckClearsAndRequeues", ContainerContentsCheck::recheckClearsAndRequeues);
+        failed += runner.run("contentsOffChangesNothing", ContainerContentsCheck::contentsOffChangesNothing);
         return failed;
     }
 
@@ -100,6 +118,104 @@ public class ContainerContentsCheck
     private static String label(ItemStack stack)
     {
         return fi.dy.masa.litematica.materials.MaterialListContainers.getItemDisplayName(stack);
+    }
+
+    private static final BlockPos CHEST_POS = new BlockPos(1, 64, 1);
+    private static final ChunkPos CHUNK = new ChunkPos(0, 0);
+
+    /** A verifier with the contents check on, one correct chest in chunk 0,0 and the given expected tag */
+    private static SchematicVerifier verifier(List<Collection<BlockPos>> requests, NBTTagCompound expected)
+    {
+        SchematicVerifier verifier = new SchematicVerifier();
+        verifier.setContentsRequester(requests::add);
+        verifier.toggleContentsCheck();
+        checkChunk(verifier, expected);
+        return verifier;
+    }
+
+    private static void checkChunk(SchematicVerifier verifier, NBTTagCompound expected)
+    {
+        IBlockState chest = Blocks.CHEST.getDefaultState();
+        Object2ObjectOpenHashMap<BlockStatePair, IntArrayList> results = new Object2ObjectOpenHashMap<>();
+        IntArrayList positions = new IntArrayList();
+        positions.add(PositionUtils.getPackedChunkRelativePosition(CHEST_POS));
+        results.put(new BlockStatePair(VerifierResultType.CORRECT_STATE, chest, chest), positions);
+        verifier.addBlockResultsFromWorld(CHUNK, results);
+
+        Long2ObjectOpenHashMap<Pair<IBlockState, NBTTagCompound>> containers = new Long2ObjectOpenHashMap<>();
+        containers.put(CHEST_POS.toLong(), Pair.of(chest, expected));
+        verifier.addExpectedContainers(CHUNK, containers);
+    }
+
+    private static int wrong(SchematicVerifier verifier)
+    {
+        return verifier.getTotalPositionCountFor(VerifierResultType.WRONG_CONTENTS);
+    }
+
+    static void wrongContentsAreCounted()
+    {
+        SchematicVerifier v = verifier(new ArrayList<>(), chest(0, stick(5)));
+        v.setFoundContents(CHEST_POS.toLong(), chest());
+        assert wrong(v) == 1 : wrong(v);
+        assert v.getPendingContentsCount() == 0;
+    }
+
+    static void fixedContainerIsCleared()
+    {
+        SchematicVerifier v = verifier(new ArrayList<>(), chest(0, stick(5)));
+        v.setFoundContents(CHEST_POS.toLong(), chest());
+        v.setFoundContents(CHEST_POS.toLong(), chest(3, stick(5)));
+        assert wrong(v) == 0 : wrong(v);
+    }
+
+    static void nullFoundStaysPending()
+    {
+        SchematicVerifier v = verifier(new ArrayList<>(), chest(0, stick(5)));
+        v.setFoundContents(CHEST_POS.toLong(), null);
+        assert v.getPendingContentsCount() == 1;
+        assert wrong(v) == 0;
+    }
+
+    static void statusTotalsIgnoreContents()
+    {
+        SchematicVerifier v = verifier(new ArrayList<>(), chest(0, stick(5)));
+        int before = v.getCurrentStatus().totalBlocks;
+        v.setFoundContents(CHEST_POS.toLong(), chest());
+        assert wrong(v) == 1;
+        assert v.getCurrentStatus().totalBlocks == before : v.getCurrentStatus().totalBlocks + " != " + before;
+    }
+
+    static void slotModeToggleRecompares()
+    {
+        SchematicVerifier v = verifier(new ArrayList<>(), chest(0, stick(5)));
+        v.setFoundContents(CHEST_POS.toLong(), chest(4, stick(5)));
+        assert wrong(v) == 0;
+        v.toggleSlotMode();
+        assert wrong(v) == 1 : wrong(v);
+    }
+
+    static void recheckClearsAndRequeues()
+    {
+        List<Collection<BlockPos>> requests = new ArrayList<>();
+        SchematicVerifier v = verifier(requests, chest(0, stick(5)));
+        v.setFoundContents(CHEST_POS.toLong(), chest());
+        assert wrong(v) == 1;
+        checkChunk(v, chest(0, stick(5)));
+        assert wrong(v) == 0 : wrong(v);
+        assert v.getPendingContentsCount() == 1;
+        assert requests.size() == 2 && requests.get(1).contains(CHEST_POS) : requests;
+    }
+
+    static void contentsOffChangesNothing()
+    {
+        List<Collection<BlockPos>> requests = new ArrayList<>();
+        SchematicVerifier v = new SchematicVerifier();
+        v.setContentsRequester(requests::add);
+        checkChunk(v, chest(0, stick(5)));
+        v.setFoundContents(CHEST_POS.toLong(), chest());
+        assert v.getPendingContentsCount() == 0;
+        assert wrong(v) == 0;
+        assert requests.isEmpty();
     }
 
     private static NBTTagCompound withId(String id)

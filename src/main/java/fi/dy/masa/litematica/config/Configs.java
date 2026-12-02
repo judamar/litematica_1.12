@@ -295,6 +295,7 @@ public class Configs
         public static final DualColorConfig VERIFIER_MISSING                = new DualColorConfig("verifierMissing",                    "#4C00FFFF", "#FF55FFFF");
         public static final DualColorConfig VERIFIER_WRONG_BLOCK            = new DualColorConfig("verifierWrongBlock",                 "#4CFF0000", "#FFFF5555");
         public static final DualColorConfig VERIFIER_WRONG_STATE            = new DualColorConfig("verifierWrongState",                 "#4CFFAF00", "#FFFFAA00");
+        public static final DualColorConfig VERIFIER_WRONG_CONTENTS         = new DualColorConfig("verifierWrongContents",              "#4CFFFF00", "#FFFFFF55");
 
         public static final ImmutableList<ConfigOption<?>> OPTIONS = ImmutableList.of(
                 AREA_SELECTION_BOX_SIDE,
@@ -312,7 +313,8 @@ public class Configs
                 VERIFIER_EXTRA,
                 VERIFIER_MISSING,
                 VERIFIER_WRONG_BLOCK,
-                VERIFIER_WRONG_STATE
+                VERIFIER_WRONG_STATE,
+                VERIFIER_WRONG_CONTENTS
         );
     }
 
@@ -350,6 +352,7 @@ public class Configs
         setVerifierColorTooltips(Colors.VERIFIER_MISSING);
         setVerifierColorTooltips(Colors.VERIFIER_WRONG_BLOCK);
         setVerifierColorTooltips(Colors.VERIFIER_WRONG_STATE);
+        setVerifierColorTooltips(Colors.VERIFIER_WRONG_CONTENTS);
     }
 
     private static void setVerifierColorTooltips(DualColorConfig config)
