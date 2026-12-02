@@ -31,7 +31,7 @@ import fi.dy.masa.litematica.world.WorldSchematic;
 public class ContainerGhostItemRenderer
 {
     // Close to the slot background colour, so the ghost item shows only faintly
-    private static final int GHOST_FILL = 0xD08B8B8B;
+    private static final int GHOST_FILL = 0x808B8B8B;
     private static int buttonX, buttonY, buttonW;
     private static boolean buttonVisible;
     private static final int DIFFERENT_FILL = 0x80FF0000;
