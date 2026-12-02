@@ -65,6 +65,7 @@ public class ContainerItemCounterCheck
         failed += fi.dy.masa.litematica.render.ContainerGhostCheck.run((name, check) -> run(name, check::run));
         failed += fi.dy.masa.litematica.render.ContainerFillCheck.run((name, check) -> run(name, check::run));
         failed += ContainerDiscountCheck.run((name, check) -> run(name, check::run));
+        failed += MaterialFinderCheck.run((name, check) -> run(name, check::run));
         failed += fi.dy.masa.litematica.schematic.verifier.ContainerContentsCheck.run((name, check) -> run(name, check::run));
 
         if (failed > 0)

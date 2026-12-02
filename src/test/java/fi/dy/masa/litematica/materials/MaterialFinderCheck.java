@@ -1,0 +1,60 @@
+package fi.dy.masa.litematica.materials;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import net.minecraft.init.Blocks;
+import net.minecraft.init.Items;
+import net.minecraft.item.Item;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import fi.dy.masa.malilib.util.data.ItemType;
+
+/** Run from ContainerItemCounterCheck, with: build-env/build.sh checkContainerItems */
+public class MaterialFinderCheck
+{
+    public interface Check { void run() throws Exception; }
+    public interface Runner { int run(String name, Check check); }
+
+    public static int run(Runner runner)
+    {
+        int failed = 0;
+        failed += runner.run("matchListsOnlyMissingSortedByCount", MaterialFinderCheck::matchListsOnlyMissingSortedByCount);
+        failed += runner.run("nestedShulkerItemsAreFlagged", MaterialFinderCheck::nestedShulkerItemsAreFlagged);
+        failed += runner.run("matchIgnoresNbtForBlockList", MaterialFinderCheck::matchIgnoresNbtForBlockList);
+        return failed;
+    }
+
+    static void matchListsOnlyMissingSortedByCount()
+    {
+        Map<ItemType, Long> missing = new HashMap<>();
+        missing.put(new ItemType(new ItemStack(Blocks.GLASS), false, true), 100L);
+        missing.put(new ItemType(new ItemStack(Items.STICK), false, true), 5L);
+        NBTTagCompound c = ContainerItemCounterCheck.container(new ItemStack(Items.STICK, 3), new ItemStack(Blocks.GLASS, 64), new ItemStack(Blocks.DIRT, 9));
+        List<MaterialFinder.Line> lines = MaterialFinder.match(missing, true, c);
+        assert lines.size() == 2 : lines;
+        assert lines.get(0).count == 64 && lines.get(0).type.getStack().getItem() == Item.getItemFromBlock(Blocks.GLASS);
+        assert lines.get(1).count == 3 && !lines.get(1).inShulker;
+        assert MaterialFinder.match(missing, true, ContainerItemCounterCheck.container(new ItemStack(Blocks.DIRT, 1))).isEmpty();
+    }
+
+    static void nestedShulkerItemsAreFlagged()
+    {
+        ItemStack box = new ItemStack(Blocks.PURPLE_SHULKER_BOX, 2);
+        box.setTagInfo("BlockEntityTag", ContainerItemCounterCheck.container(new ItemStack(Items.DIAMOND, 3)));
+        Map<ItemType, Long> missing = Collections.singletonMap(new ItemType(new ItemStack(Items.DIAMOND), false, true), 50L);
+        List<MaterialFinder.Line> lines = MaterialFinder.match(missing, true, ContainerItemCounterCheck.container(box, new ItemStack(Items.DIAMOND, 1)));
+        assert lines.size() == 1 && lines.get(0).count == 7 && lines.get(0).inShulker : lines;
+    }
+
+    static void matchIgnoresNbtForBlockList()
+    {
+        ItemStack named = new ItemStack(Blocks.GLASS, 4);
+        named.setStackDisplayName("x");
+        Map<ItemType, Long> missing = Collections.singletonMap(new ItemType(new ItemStack(Blocks.GLASS), false, false), 10L);
+        assert MaterialFinder.match(missing, false, ContainerItemCounterCheck.container(named)).get(0).count == 4;
+        Map<ItemType, Long> missingNbt = Collections.singletonMap(new ItemType(new ItemStack(Blocks.GLASS), false, true), 10L);
+        assert MaterialFinder.match(missingNbt, true, ContainerItemCounterCheck.container(named)).isEmpty();
+    }
+}

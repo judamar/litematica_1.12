@@ -139,12 +139,34 @@ public class ContainerItemCounter
         }
     }
 
-    private static void addItems(NBTTagList items, long multiplier, Object2LongOpenHashMap<ItemType> counts)
+    static void addItems(NBTTagList items, long multiplier, Object2LongOpenHashMap<ItemType> counts)
     {
         for (int i = 0; i < NbtWrap.getListSize(items); ++i)
         {
             // The created stack can share its tag with the source data, thus the copy
             addStack(ItemWrap.fromTag(NbtWrap.getCompoundAt(items, i).copy()), multiplier, counts);
+        }
+    }
+
+    /** Counts only the items inside the storage items (shulker boxes) of the container, not the storage items themselves */
+    static void addNestedContents(NBTTagCompound tag, Object2LongOpenHashMap<ItemType> counts)
+    {
+        NBTTagList items = NbtWrap.getListOfCompounds(tag, "Items");
+
+        for (int i = 0; i < NbtWrap.getListSize(items); ++i)
+        {
+            ItemStack stack = ItemWrap.fromTag(NbtWrap.getCompoundAt(items, i).copy());
+            NBTTagCompound stackTag = ItemWrap.isEmpty(stack) ? null : ItemWrap.getTag(stack);
+
+            if (stackTag != null && NbtWrap.containsCompound(stackTag, "BlockEntityTag"))
+            {
+                NBTTagCompound blockEntityTag = NbtWrap.getCompound(stackTag, "BlockEntityTag");
+
+                if (NbtWrap.containsList(blockEntityTag, "Items"))
+                {
+                    addItems(NbtWrap.getListOfCompounds(blockEntityTag, "Items"), stack.getCount(), counts);
+                }
+            }
         }
     }
 
