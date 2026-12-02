@@ -221,6 +221,7 @@ public class Configs
         public static final DoubleConfig  INFO_HUD_SCALE                            = new DoubleConfig( "infoHudScale", 1.0, 0.1, 4.0);
         public static final IntegerConfig MATERIAL_LIST_HUD_MAX_LINES               = new IntegerConfig("materialListHudMaxLines", 10, 1, 128);
         public static final DoubleConfig  MATERIAL_LIST_HUD_SCALE                   = new DoubleConfig( "materialListHudScale", 1.0, 0.1, 4.0);
+        public static final BooleanConfig CONTAINER_GHOST_ITEMS                     = new BooleanConfig("containerGhostItems", true);
         public static final BooleanConfig MATERIAL_LIST_HUD_STACKS                  = new BooleanConfig("materialListHudStacks", true);
         public static final BooleanConfig MATERIAL_LIST_SLOT_HIGHLIGHT              = new BooleanConfig("materialListSlotHighlight", true);
         public static final BooleanConfig STATUS_INFO_HUD_AUTO                      = new BooleanConfig("statusInfoHudAuto", true);
@@ -243,6 +244,7 @@ public class Configs
                 STATUS_INFO_HUD_RENDERING,
                 VERIFIER_OVERLAY_RENDERING,
 
+                CONTAINER_GHOST_ITEMS,
                 MATERIAL_LIST_HUD_STACKS,
                 MATERIAL_LIST_SLOT_HIGHLIGHT,
                 STATUS_INFO_HUD_AUTO,

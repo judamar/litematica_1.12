@@ -1,0 +1,149 @@
+package fi.dy.masa.litematica.render;
+
+import java.util.TreeMap;
+import java.util.function.Function;
+import net.minecraft.block.Block;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Gui;
+import net.minecraft.client.gui.inventory.GuiChest;
+import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.gui.inventory.GuiDispenser;
+import net.minecraft.client.gui.GuiHopper;
+import net.minecraft.client.gui.inventory.GuiShulkerBox;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.inventory.Slot;
+import net.minecraft.item.ItemStack;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.EnumFacing;
+import net.minecraft.util.math.BlockPos;
+import fi.dy.masa.malilib.util.data.ItemType;
+import fi.dy.masa.malilib.util.inventory.InventoryScreenUtils;
+import fi.dy.masa.litematica.config.Configs;
+import fi.dy.masa.litematica.network.ContainerContentsFetcher;
+import fi.dy.masa.litematica.schematic.verifier.ContainerContentsComparator;
+import fi.dy.masa.litematica.world.SchematicWorldHandler;
+import fi.dy.masa.litematica.world.WorldSchematic;
+
+/** Shows the items that the schematic container has in an opened container GUI */
+public class ContainerGhostItemRenderer
+{
+    private static final int GHOST_FILL = 0xA0808080;
+    private static final int DIFFERENT_FILL = 0x80FF0000;
+
+    public static void render(GuiContainer gui)
+    {
+        BlockPos pos = ContainerContentsFetcher.INSTANCE.getOpenedContainerPos();
+        WorldSchematic world = SchematicWorldHandler.getSchematicWorld();
+
+        // The inventory screen is a GuiContainer too, and the container block that the player looks at is not its container
+        if (pos == null || world == null || Configs.InfoOverlays.CONTAINER_GHOST_ITEMS.getBooleanValue() == false ||
+            (gui instanceof GuiChest || gui instanceof GuiHopper || gui instanceof GuiDispenser || gui instanceof GuiShulkerBox) == false)
+        {
+            return;
+        }
+
+        int containerSlots = 0;
+
+        for (Slot slot : gui.inventorySlots.inventorySlots)
+        {
+            if ((slot.inventory instanceof InventoryPlayer) == false)
+            {
+                ++containerSlots;
+            }
+        }
+
+        TreeMap<Integer, ItemStack> expected = slotsForGui(containerSlots, pos, p -> {
+            TileEntity te = world.getTileEntity(p);
+            return te != null ? te.writeToNBT(new NBTTagCompound()) : null;
+        }, p -> world.getBlockState(p).getBlock());
+
+        if (expected.isEmpty())
+        {
+            return;
+        }
+
+        Minecraft mc = Minecraft.getMinecraft();
+        int guiX = InventoryScreenUtils.getGuiPosX(gui);
+        int guiY = InventoryScreenUtils.getGuiPosY(gui);
+
+        for (Slot slot : gui.inventorySlots.inventorySlots)
+        {
+            if (slot.inventory instanceof InventoryPlayer)
+            {
+                continue;
+            }
+
+            ItemStack wanted = expected.get(slot.slotNumber);
+            ItemStack real = slot.getStack();
+            int x = guiX + slot.xPos;
+            int y = guiY + slot.yPos;
+
+            if (wanted != null && real.isEmpty())
+            {
+                RenderHelper.enableGUIStandardItemLighting();
+                mc.getRenderItem().renderItemAndEffectIntoGUI(wanted, x, y);
+                mc.getRenderItem().renderItemOverlays(mc.fontRenderer, wanted, x, y);
+                RenderHelper.disableStandardItemLighting();
+                GlStateManager.disableLighting();
+                Gui.drawRect(x, y, x + 16, y + 16, GHOST_FILL);
+            }
+            else if ((wanted == null) != real.isEmpty() ||
+                     (wanted != null && (wanted.getCount() != real.getCount() ||
+                                         new ItemType(wanted, false, true).equals(new ItemType(real, false, true)) == false)))
+            {
+                Gui.drawRect(x, y, x + 16, y + 16, DIFFERENT_FILL);
+            }
+        }
+
+        GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    /**
+     * The expected stacks of the opened container by GUI slot index, or empty if the schematic
+     * has no matching container, or the GUI has another number of slots than the container should have.
+     */
+    public static TreeMap<Integer, ItemStack> slotsForGui(int containerSlotCount, BlockPos pos,
+                                                          Function<BlockPos, NBTTagCompound> schematicTag,
+                                                          Function<BlockPos, Block> blockAt)
+    {
+        TreeMap<Integer, ItemStack> result = new TreeMap<>();
+        NBTTagCompound tag = schematicTag.apply(pos);
+
+        if (ContainerContentsComparator.isCheckedContainer(tag) == false)
+        {
+            return result;
+        }
+
+        String id = tag.getString("id");
+        int size = id.equals("minecraft:hopper") ? 5 : (id.equals("minecraft:dispenser") || id.equals("minecraft:dropper")) ? 9 : 27;
+
+        if (containerSlotCount == size)
+        {
+            return ContainerContentsComparator.readSlots(tag);
+        }
+
+        if (containerSlotCount == 54 && id.equals("minecraft:chest"))
+        {
+            for (EnumFacing side : EnumFacing.Plane.HORIZONTAL)
+            {
+                BlockPos neighbor = pos.offset(side);
+                NBTTagCompound neighborTag = schematicTag.apply(neighbor);
+
+                if (ContainerContentsComparator.isCheckedContainer(neighborTag) && neighborTag.getString("id").equals(id) &&
+                    blockAt.apply(neighbor) == blockAt.apply(pos))
+                {
+                    // The same order as in BlockChest#getContainer, the west and north half first
+                    boolean neighborFirst = side == EnumFacing.WEST || side == EnumFacing.NORTH;
+                    result.putAll(ContainerContentsComparator.readSlots(neighborFirst ? neighborTag : tag));
+                    ContainerContentsComparator.readSlots(neighborFirst ? tag : neighborTag).forEach((slot, stack) -> result.put(slot + 27, stack));
+                    break;
+                }
+            }
+        }
+
+        return result;
+    }
+}

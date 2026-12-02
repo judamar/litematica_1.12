@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.materials.MaterialListHudRenderer;
+import fi.dy.masa.litematica.render.ContainerGhostItemRenderer;
 
 @Mixin(net.minecraft.client.gui.inventory.GuiContainer.class)
 public abstract class MixinGuiContainer extends net.minecraft.client.gui.GuiScreen
@@ -18,5 +19,7 @@ public abstract class MixinGuiContainer extends net.minecraft.client.gui.GuiScre
         {
             MaterialListHudRenderer.renderSlotHighlights((net.minecraft.client.gui.inventory.GuiContainer) (Object) this);
         }
+
+        ContainerGhostItemRenderer.render((net.minecraft.client.gui.inventory.GuiContainer) (Object) this);
     }
 }

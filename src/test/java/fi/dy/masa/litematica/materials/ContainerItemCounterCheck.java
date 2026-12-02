@@ -62,6 +62,7 @@ public class ContainerItemCounterCheck
         failed += run("removedPlacementClearsItsList", ContainerItemCounterCheck::removedPlacementClearsItsList);
         failed += run("stackedHudsDoNotOverlap", ContainerItemCounterCheck::stackedHudsDoNotOverlap);
         failed += run("longNamesLeaveSpaceForCounts", ContainerItemCounterCheck::longNamesLeaveSpaceForCounts);
+        failed += fi.dy.masa.litematica.render.ContainerGhostCheck.run((name, check) -> run(name, check::run));
         failed += ContainerDiscountCheck.run((name, check) -> run(name, check::run));
         failed += fi.dy.masa.litematica.schematic.verifier.ContainerContentsCheck.run((name, check) -> run(name, check::run));
 

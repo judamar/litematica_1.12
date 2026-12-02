@@ -118,7 +118,7 @@ public class ContainerContentsComparator
         return stack == null ? "empty" : MaterialListContainers.getItemDisplayName(stack) + " x" + stack.getCount();
     }
 
-    private static TreeMap<Integer, ItemStack> readSlots(NBTTagCompound tag)
+    public static TreeMap<Integer, ItemStack> readSlots(NBTTagCompound tag)
     {
         TreeMap<Integer, ItemStack> slots = new TreeMap<>();
         NBTTagList items = tag.getTagList("Items", 10);
