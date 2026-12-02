@@ -1,5 +1,10 @@
 package fi.dy.masa.litematica.render;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Function;
 import net.minecraft.block.Block;
@@ -13,6 +18,7 @@ import net.minecraft.client.gui.inventory.GuiShulkerBox;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
 import net.minecraft.entity.player.InventoryPlayer;
+import net.minecraft.inventory.ClickType;
 import net.minecraft.inventory.Slot;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -33,6 +39,10 @@ public class ContainerGhostItemRenderer
     private static final int MISSING_FILL = 0x90FFD700;
     private static final int PARTIAL_FILL = 0x9000A0FF;
     private static int buttonX, buttonY, buttonW;
+    private static int fillX, fillW;
+    private static TreeMap<Integer, ItemStack> lastExpected = new TreeMap<>();
+    private static final ArrayDeque<int[]> clickQueue = new ArrayDeque<>();
+    private static int fillWindowId;
     private static boolean buttonVisible;
     private static ItemStack hoveredGhost = ItemStack.EMPTY;
     private static final int DIFFERENT_FILL = 0x80FF0000;
@@ -81,8 +91,13 @@ public class ContainerGhostItemRenderer
         buttonX = guiX + InventoryScreenUtils.getGuiSizeX(gui) - buttonW;
         buttonY = guiY - 13;
         buttonVisible = true;
+        lastExpected = expected;
         Gui.drawRect(buttonX, buttonY, buttonX + buttonW, buttonY + 12, 0xC0000000);
         mc.fontRenderer.drawStringWithShadow(label, buttonX + 3, buttonY + 2, 0xFFFFFFFF);
+        fillW = mc.fontRenderer.getStringWidth("Fill") + 6;
+        fillX = buttonX - fillW - 2;
+        Gui.drawRect(fillX, buttonY, fillX + fillW, buttonY + 12, 0xC0000000);
+        mc.fontRenderer.drawStringWithShadow("Fill", fillX + 3, buttonY + 2, 0xFFFFFFFF);
 
         if (enabled == false)
         {
@@ -146,8 +161,14 @@ public class ContainerGhostItemRenderer
     }
 
     /** Toggles the ghost items when the on-screen button is clicked. Returns true if the click was used. */
-    public static boolean onMouseClicked(int mouseX, int mouseY)
+    public static boolean onMouseClicked(GuiContainer gui, int mouseX, int mouseY)
     {
+        if (buttonVisible && mouseX >= fillX && mouseX < fillX + fillW && mouseY >= buttonY && mouseY < buttonY + 12)
+        {
+            startFill(gui);
+            return true;
+        }
+
         if (buttonVisible && mouseX >= buttonX && mouseX < buttonX + buttonW && mouseY >= buttonY && mouseY < buttonY + 12)
         {
             Configs.InfoOverlays.CONTAINER_GHOST_ITEMS.toggleBooleanValue();
@@ -155,6 +176,71 @@ public class ContainerGhostItemRenderer
         }
 
         return false;
+    }
+
+    private static void startFill(GuiContainer gui)
+    {
+        Minecraft mc = Minecraft.getMinecraft();
+
+        if (mc.player.inventory.getItemStack().isEmpty() == false || clickQueue.isEmpty() == false)
+        {
+            return;
+        }
+
+        List<ItemStack> container = new ArrayList<>();
+        Map<Integer, ItemStack> main = new LinkedHashMap<>();
+        Map<Integer, ItemStack> hotbar = new LinkedHashMap<>();
+        // The player slots come last in these containers, the main inventory first and the hotbar as the final 9
+        int playerSlotCount = 0;
+
+        for (Slot slot : gui.inventorySlots.inventorySlots)
+        {
+            playerSlotCount += slot.inventory instanceof InventoryPlayer ? 1 : 0;
+        }
+
+        int playerSeen = 0;
+
+        for (Slot slot : gui.inventorySlots.inventorySlots)
+        {
+            if (slot.inventory instanceof InventoryPlayer)
+            {
+                (playerSeen++ < playerSlotCount - 9 ? main : hotbar).put(slot.slotNumber, slot.getStack().copy());
+            }
+            else
+            {
+                while (container.size() <= slot.slotNumber)
+                {
+                    container.add(ItemStack.EMPTY);
+                }
+
+                container.set(slot.slotNumber, slot.getStack().copy());
+            }
+        }
+
+        main.putAll(hotbar);
+        fillWindowId = gui.inventorySlots.windowId;
+        clickQueue.addAll(ContainerFillPlanner.planClicks(lastExpected, container, main));
+    }
+
+    /** Sends the planned fill clicks, a few per tick */
+    public static void onClientTick(Minecraft mc)
+    {
+        if (clickQueue.isEmpty())
+        {
+            return;
+        }
+
+        if ((mc.currentScreen instanceof GuiContainer) == false || mc.player == null || mc.player.openContainer.windowId != fillWindowId)
+        {
+            clickQueue.clear();
+            return;
+        }
+
+        for (int i = 0; i < 2 && clickQueue.isEmpty() == false; ++i)
+        {
+            int[] click = clickQueue.poll();
+            mc.playerController.windowClick(fillWindowId, click[0], click[1], ClickType.PICKUP, mc.player);
+        }
     }
 
     /**

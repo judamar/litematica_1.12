@@ -22,6 +22,7 @@ public class ClientTickHandler implements fi.dy.masa.malilib.event.ClientTickHan
         TaskScheduler.getInstanceClient().runTasks();
         ServerContainerSync.INSTANCE.onTick(mc);
         ContainerContentsFetcher.INSTANCE.onTick(mc);
+        fi.dy.masa.litematica.render.ContainerGhostItemRenderer.onClientTick(mc);
 
         if ((this.tickCounter) % 10 == 0)
         {
