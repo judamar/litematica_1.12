@@ -791,6 +791,11 @@ public class SchematicVerifier implements IInfoHudRenderer
                 name = BlockUtils.getBlockIdentifier(pair.pair.expectedState).getPath();
             }
 
+            if (pair.pair instanceof ContainerContentsPair)
+            {
+                name += StringUtils.translate("litematica.hud.schematic_verifier.contents_suffix");
+            }
+
             // TODO switch to StyledTextLine list with a starting style
             String colorTag = "<c=" + String.format("%08X", pair.type.getTextColor()) + ">";
             this.infoHudLines.add(StringUtils.translate("litematica.hud.schematic_verifier.position",

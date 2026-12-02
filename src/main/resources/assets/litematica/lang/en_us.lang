@@ -98,6 +98,9 @@ litematica.button.schematic_verifier.resume=Resume Verifier
 litematica.button.schematic_verifier.start=Start Verifier
 litematica.button.schematic_verifier.stop=Stop Verifier
 litematica.button.schematic_verifier.toggle_auto_refresh=Auto Refresh: %s
+litematica.button.schematic_verifier.toggle_contents=Contents: %s
+litematica.button.schematic_verifier.contents_mode.counts=Compare: Counts
+litematica.button.schematic_verifier.contents_mode.slots=Compare: Slots
 litematica.button.schematic_verifier.toggle_info_hud=Info HUD: %s
 
 litematica.button.misc.configure=Configure
@@ -118,6 +121,8 @@ litematica.checkmark.area_editor.corner2=Corner 2
 litematica.checkmark.area_editor.origin=Origin
 litematica.checkmark.schematic_browser.create_placement=Create Placement
 
+litematica.hover.button.schematic_verifier.toggle_contents=Also compares the items inside chests, hoppers, dispensers,\ndroppers and shulker boxes whose block is correct.\nIn multiplayer the server needs the litematica:save support.\nToggling this resets the verifier data.
+litematica.hover.button.schematic_verifier.contents_mode=Counts: same items and amounts, any slot.\nSlots: every slot must hold the same item and amount.
 litematica.hover.button.area_editor.manual_origin=Enabling a manual origin allows you to define the origin point of the area selection in a custom location/offset in relation to the sub-regions.\n\nThe automatic origin point would be at the minimum coordinate of all the sub-regions. In other words if you were to create an enclosing box around all the sub-regions, the automatic origin is the minimum coordinate corner of that box.\n\nDefining a manual origin is mostly useful if you want to be able to automatically load the schematic (or rather create the placement) in the correct/specific location while standing at a certain location.\n\nBasically when you create a placement, the origin point is by default at the player's location. And the origin point of a placement is the same as the origin point of an area selection. (Not in absolute coordinates when creating a selection, but rather the relative positions of all the sub-regions.)
 litematica.hover.button.area_selection_browser.unselect=Unselects the current Area Selection (if any)
 litematica.hover.button.icon_vs_text_buttons=Whether to use normal text buttons or smaller icon-only buttons
@@ -190,6 +195,7 @@ litematica.hud.area_selection.mode.corners=Corners
 litematica.hud.area_selection.mode.expand=Expand
 litematica.hud.save_schematic.server_side.waiting=Watiting for the server...
 litematica.hud.schematic_verifier.position=%s%s : %s %s %s
+litematica.hud.schematic_verifier.contents_suffix= (contents)
 litematica.hud.status_info.easy_place_enabled=Easy Place: §aON§r
 litematica.hud.status_info.render_layer_mode=Layer Mode: §6%s§r - §a%s§r = §b%s
 litematica.hud.status_info.render_layer_mode_all=Render Layer Mode: §6%s
@@ -312,6 +318,8 @@ litematica.label.schematic_verifier.modified_block_state_property.integer=<c=FFF
 litematica.label.schematic_verifier.status.status=Status: %s - Checked Chunks: <c=7af>%s§r / <c=7af>%s§r
 litematica.label.schematic_verifier.status.counts_1=Total Blocks: §e%s§r - Done: §e%s%%§r - Correct: §a%s§r
 litematica.label.schematic_verifier.status.counts_2=Wrong Block: §c%s§r - Wrong State: §6%s§r - Missing: §b%s§r - Extra: §d%s§r
+litematica.label.schematic_verifier.status.contents=Wrong Contents: §e%s§r - Pending: %s
+litematica.label.schematic_verifier.contents_unavailable=§cContents unavailable on this server
 litematica.label.schematic_verifier.visible_categories_count=§7[§b%s§7 visible categories]
 litematica.label.task.set_schematic_preview=Set Preview image for schematic §e%s
 litematica.label.tool_hud.none_brackets=§c<none>§r

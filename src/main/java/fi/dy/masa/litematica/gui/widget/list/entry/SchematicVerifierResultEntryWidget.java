@@ -4,6 +4,7 @@ import java.util.Comparator;
 import java.util.Optional;
 import com.google.common.collect.ImmutableList;
 import net.minecraft.item.ItemStack;
+import net.minecraft.util.math.BlockPos;
 import fi.dy.masa.malilib.config.value.SortDirection;
 import fi.dy.masa.malilib.gui.util.ElementOffset;
 import fi.dy.masa.malilib.gui.util.ScreenContext;
@@ -23,6 +24,7 @@ import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.gui.widget.SchematicVerifierBlockInfoWidget;
 import fi.dy.masa.litematica.materials.MaterialCache;
 import fi.dy.masa.litematica.schematic.verifier.BlockStatePair;
+import fi.dy.masa.litematica.schematic.verifier.ContainerContentsPair;
 import fi.dy.masa.litematica.schematic.verifier.BlockStatePairCount;
 import fi.dy.masa.litematica.schematic.verifier.SchematicVerifier;
 import fi.dy.masa.litematica.schematic.verifier.VerifierResultType;
@@ -69,12 +71,14 @@ public class SchematicVerifierResultEntryWidget extends BaseDataListEntryWidget<
         this.ignoreButton = GenericButton.create(18, "litematica.button.schematic_verifier.ignore", this::ignoreEntry);
         this.countText = StyledTextLine.of(String.valueOf(data.getCount()));
 
+        StyledTextLine foundText;
+
         if (Configs.Visuals.SCHEMATIC_VERIFIER_BLOCK_MODELS.getBooleanValue())
         {
             this.expectedModelWidget = new BlockModelWidget(pair.expectedState);
             this.foundModelWidget = new BlockModelWidget(pair.foundState);
             this.expectedNameText = StyledTextLine.of(data.getExpectedBlockDisplayName());
-            this.foundNameText = StyledTextLine.of(data.getFoundBlockDisplayName());
+            foundText = StyledTextLine.of(data.getFoundBlockDisplayName());
         }
         else
         {
@@ -83,7 +87,7 @@ public class SchematicVerifierResultEntryWidget extends BaseDataListEntryWidget<
             this.expectedModelWidget = new ItemStackWidget(expectedStack);
             this.foundModelWidget = new ItemStackWidget(foundStack);
             this.expectedNameText = StyledTextLine.of(expectedStack.getDisplayName());
-            this.foundNameText = StyledTextLine.of(foundStack.getDisplayName());
+            foundText = StyledTextLine.of(foundStack.getDisplayName());
         }
 
         int color = 0xFF202020;
@@ -93,7 +97,19 @@ public class SchematicVerifierResultEntryWidget extends BaseDataListEntryWidget<
         this.textSettings.setTextColor(type.getTextColor());
         this.selected = this.verifier.isPairSelected(pair);
 
-        this.hoverInfoWidget = new SchematicVerifierBlockInfoWidget(type, pair.expectedState, pair.foundState);
+        if (pair instanceof ContainerContentsPair)
+        {
+            // One row per container: the found column shows where it is, the hover what is wrong
+            ContainerContentsPair contents = (ContainerContentsPair) pair;
+            BlockPos pos = BlockPos.fromLong(contents.posLong);
+            this.foundNameText = StyledTextLine.raw(pos.getX() + " " + pos.getY() + " " + pos.getZ());
+            this.getHoverInfoFactory().addStrings(contents.lines);
+        }
+        else
+        {
+            this.foundNameText = foundText;
+            this.hoverInfoWidget = new SchematicVerifierBlockInfoWidget(type, pair.expectedState, pair.foundState);
+        }
     }
 
     @Override

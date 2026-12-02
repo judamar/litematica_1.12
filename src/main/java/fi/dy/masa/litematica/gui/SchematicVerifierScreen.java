@@ -44,6 +44,8 @@ public class SchematicVerifierScreen extends BaseListScreen<DataListWidget<Block
     protected final DropDownListWidget<VerifierResultType> visibleCategoriesDropdown;
     protected final GenericButton autoRefreshButton;
     protected final GenericButton clearSelectionButton;
+    protected final GenericButton contentsButton;
+    protected final GenericButton contentsModeButton;
     protected final GenericButton infoHudButton;
     protected final GenericButton mainMenuButton;
     protected final GenericButton rangeButton;
@@ -54,7 +56,7 @@ public class SchematicVerifierScreen extends BaseListScreen<DataListWidget<Block
 
     public SchematicVerifierScreen(SchematicVerifier verifier)
     {
-        super(10, 60, 20, 98);
+        super(10, 80, 20, 118);
 
         this.verifier = verifier;
 
@@ -70,6 +72,13 @@ public class SchematicVerifierScreen extends BaseListScreen<DataListWidget<Block
         this.resetVerifierButton  = GenericButton.create(18, "litematica.button.schematic_verifier.reset_verifier", this::resetVerifier);
         this.startButton          = GenericButton.create(18, this::getStartButtonLabel, this::startVerifier);
         this.stopButton           = GenericButton.create(18, "litematica.button.schematic_verifier.stop", this::stopVerifier);
+        this.contentsButton       = OnOffButton.onOff(18, "litematica.button.schematic_verifier.toggle_contents",
+                                                      this.verifier::isContentsCheckEnabled, this::toggleContentsCheck);
+        this.contentsModeButton   = GenericButton.create(18, this::getContentsModeLabel, this::toggleContentsMode);
+
+        this.contentsButton.translateAndAddHoverString("litematica.hover.button.schematic_verifier.toggle_contents");
+        this.contentsModeButton.translateAndAddHoverString("litematica.hover.button.schematic_verifier.contents_mode");
+        this.contentsModeButton.setEnabledStatusSupplier(this.verifier::isContentsCheckEnabled);
 
         this.resetIgnoredButton.setEnabledStatusSupplier(this.verifier::hasIgnoredPairs);
         this.resetVerifierButton.setEnabledStatusSupplier(this.verifier::hasData);
@@ -110,6 +119,8 @@ public class SchematicVerifierScreen extends BaseListScreen<DataListWidget<Block
 
         this.addWidget(this.autoRefreshButton);
         this.addWidget(this.clearSelectionButton);
+        this.addWidget(this.contentsButton);
+        this.addWidget(this.contentsModeButton);
         this.addWidget(this.infoHudButton);
         this.addWidget(this.mainMenuButton);
         this.addWidget(this.rangeButton);
@@ -139,6 +150,10 @@ public class SchematicVerifierScreen extends BaseListScreen<DataListWidget<Block
         this.rangeButton.setPosition(this.infoHudButton.getRight() + 2, y);
         this.autoRefreshButton.setPosition(this.rangeButton.getRight() + 2, y);
         this.visibleCategoriesDropdown.setPosition(this.autoRefreshButton.getRight() + 4, y);
+
+        y += 20;
+        this.contentsButton.setPosition(this.x + 10, y);
+        this.contentsModeButton.setPosition(this.contentsButton.getRight() + 2, y);
 
         this.statusLabel.setX(this.x + 10);
         this.statusLabel.setBottom(this.getBottom() - 2);
@@ -293,7 +308,40 @@ public class SchematicVerifierScreen extends BaseListScreen<DataListWidget<Block
                                                         this.verifier.getTotalPositionCountFor(VerifierResultType.WRONG_STATE),
                                                         this.verifier.getTotalPositionCountFor(VerifierResultType.MISSING),
                                                         this.verifier.getTotalPositionCountFor(VerifierResultType.EXTRA));
-        this.statusLabel.setLabelStyledTextLines(line1, line2, line3);
+
+        if (this.verifier.isContentsCheckEnabled())
+        {
+            StyledTextLine line4 = this.verifier.isContentsUnavailable() ?
+                    StyledTextLine.translate("litematica.label.schematic_verifier.contents_unavailable") :
+                    StyledTextLine.translate("litematica.label.schematic_verifier.status.contents",
+                                             this.verifier.getTotalPositionCountFor(VerifierResultType.WRONG_CONTENTS),
+                                             this.verifier.getPendingContentsCount());
+            this.statusLabel.setLabelStyledTextLines(line1, line2, line3, line4);
+        }
+        else
+        {
+            this.statusLabel.setLabelStyledTextLines(line1, line2, line3);
+        }
+    }
+
+    protected void toggleContentsCheck()
+    {
+        this.verifier.toggleContentsCheck();
+        this.onVerifierDataChanged();
+    }
+
+    protected void toggleContentsMode()
+    {
+        this.verifier.toggleSlotMode();
+        this.contentsModeButton.updateButtonState();
+        this.onVerifierDataChanged();
+    }
+
+    protected String getContentsModeLabel()
+    {
+        String key = this.verifier.isSlotMode() ? "litematica.button.schematic_verifier.contents_mode.slots" :
+                                                  "litematica.button.schematic_verifier.contents_mode.counts";
+        return StringUtils.translate(key);
     }
 
     protected boolean isHudOn()
