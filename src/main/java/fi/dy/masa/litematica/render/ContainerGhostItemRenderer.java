@@ -34,10 +34,12 @@ public class ContainerGhostItemRenderer
     private static final int GHOST_FILL = 0x808B8B8B;
     private static int buttonX, buttonY, buttonW;
     private static boolean buttonVisible;
+    private static ItemStack hoveredGhost = ItemStack.EMPTY;
     private static final int DIFFERENT_FILL = 0x80FF0000;
 
-    public static void render(GuiContainer gui)
+    public static void render(GuiContainer gui, int mouseX, int mouseY)
     {
+        hoveredGhost = ItemStack.EMPTY;
         BlockPos pos = ContainerContentsFetcher.INSTANCE.getOpenedContainerPos();
         WorldSchematic world = SchematicWorldHandler.getSchematicWorld();
 
@@ -111,6 +113,11 @@ public class ContainerGhostItemRenderer
                 GlStateManager.disableDepth();
                 Gui.drawRect(x, y, x + 16, y + 16, GHOST_FILL);
                 GlStateManager.enableDepth();
+
+                if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16)
+                {
+                    hoveredGhost = wanted;
+                }
             }
             else if ((wanted == null) != real.isEmpty() ||
                      (wanted != null && (wanted.getCount() != real.getCount() ||
@@ -121,6 +128,18 @@ public class ContainerGhostItemRenderer
         }
 
         GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    /** Shows the name of the ghost item under the mouse; called after the screen is drawn. */
+    public static void renderTooltip(GuiContainer gui, int mouseX, int mouseY)
+    {
+        if (hoveredGhost.isEmpty() == false)
+        {
+            Minecraft mc = Minecraft.getMinecraft();
+            java.util.List<String> lines = hoveredGhost.getTooltip(mc.player, net.minecraft.client.util.ITooltipFlag.TooltipFlags.NORMAL);
+            lines.add(net.minecraft.util.text.TextFormatting.GRAY + "Expected x" + hoveredGhost.getCount());
+            gui.drawHoveringText(lines, mouseX, mouseY);
+        }
     }
 
     /** Toggles the ghost items when the on-screen button is clicked. Returns true if the click was used. */

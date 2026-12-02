@@ -20,7 +20,13 @@ public abstract class MixinGuiContainer extends net.minecraft.client.gui.GuiScre
             MaterialListHudRenderer.renderSlotHighlights((net.minecraft.client.gui.inventory.GuiContainer) (Object) this);
         }
 
-        ContainerGhostItemRenderer.render((net.minecraft.client.gui.inventory.GuiContainer) (Object) this);
+        ContainerGhostItemRenderer.render((net.minecraft.client.gui.inventory.GuiContainer) (Object) this, mouseX, mouseY);
+    }
+
+    @Inject(method = "drawScreen", at = @At("RETURN"))
+    private void ghostItemTooltip(int mouseX, int mouseY, float partialTicks, CallbackInfo ci)
+    {
+        ContainerGhostItemRenderer.renderTooltip((net.minecraft.client.gui.inventory.GuiContainer) (Object) this, mouseX, mouseY);
     }
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
