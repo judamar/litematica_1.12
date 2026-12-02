@@ -29,6 +29,7 @@ import fi.dy.masa.malilib.util.position.IntBoundingBox;
 import fi.dy.masa.malilib.util.position.LayerRange;
 import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.data.DataManager;
+import fi.dy.masa.litematica.network.ContainerContentsFetcher;
 import fi.dy.masa.litematica.render.infohud.IInfoHudRenderer;
 import fi.dy.masa.litematica.render.infohud.RenderPhase;
 import fi.dy.masa.litematica.scheduler.TaskScheduler;
@@ -78,7 +79,7 @@ public class SchematicVerifier implements IInfoHudRenderer
     protected final Long2ObjectOpenHashMap<Pair<IBlockState, NBTTagCompound>> expectedContainers = new Long2ObjectOpenHashMap<>();
     protected final Long2ObjectOpenHashMap<NBTTagCompound> foundContainers = new Long2ObjectOpenHashMap<>();
     protected final LongOpenHashSet pendingContainers = new LongOpenHashSet();
-    protected Consumer<Collection<BlockPos>> contentsRequester = (positions) -> {};
+    protected Consumer<Collection<BlockPos>> contentsRequester;
     protected boolean contentsCheck;
     protected boolean contentsUnavailable;
     protected boolean slotMode;
@@ -86,6 +87,7 @@ public class SchematicVerifier implements IInfoHudRenderer
     public SchematicVerifier()
     {
         this.visibleCategories.addAll(VerifierResultType.INCORRECT_TYPES);
+        this.contentsRequester = (positions) -> ContainerContentsFetcher.INSTANCE.queue(this, positions);
     }
 
     public SchematicVerifier(SchematicPlacement placement)

@@ -65,7 +65,8 @@ public class SchematicSavePacketHandler extends BasePacketHandler
 
             if (taskId != null)
             {
-                if (ServerContainerSync.INSTANCE.onResponse(taskId, tag))
+                if (ContainerContentsFetcher.INSTANCE.onResponse(taskId, tag) ||
+                    ServerContainerSync.INSTANCE.onResponse(taskId, tag))
                 {
                     return;
                 }

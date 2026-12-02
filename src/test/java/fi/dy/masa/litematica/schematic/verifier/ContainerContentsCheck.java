@@ -3,6 +3,7 @@ package fi.dy.masa.litematica.schematic.verifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import org.apache.commons.lang3.tuple.Pair;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -17,6 +18,7 @@ import net.minecraft.nbt.NBTTagList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.ChunkPos;
 import fi.dy.masa.malilib.util.position.PositionUtils;
+import fi.dy.masa.litematica.network.ContainerContentsFetcher;
 import fi.dy.masa.litematica.schematic.verifier.ContainerContentsComparator.Outcome;
 import fi.dy.masa.litematica.schematic.verifier.ContainerContentsComparator.Result;
 
@@ -44,6 +46,10 @@ public class ContainerContentsCheck
         failed += runner.run("slotModeToggleRecompares", ContainerContentsCheck::slotModeToggleRecompares);
         failed += runner.run("recheckClearsAndRequeues", ContainerContentsCheck::recheckClearsAndRequeues);
         failed += runner.run("contentsOffChangesNothing", ContainerContentsCheck::contentsOffChangesNothing);
+        failed += runner.run("boundsCoverAllPositions", ContainerContentsCheck::boundsCoverAllPositions);
+        failed += runner.run("parseResponseMapsRelativePositions", ContainerContentsCheck::parseResponseMapsRelativePositions);
+        failed += runner.run("unloadedChunkIsPending", ContainerContentsCheck::unloadedChunkIsPending);
+        failed += runner.run("failuresStopRequests", ContainerContentsCheck::failuresStopRequests);
         return failed;
     }
 
@@ -216,6 +222,66 @@ public class ContainerContentsCheck
         assert v.getPendingContentsCount() == 0;
         assert wrong(v) == 0;
         assert requests.isEmpty();
+    }
+
+    static void boundsCoverAllPositions()
+    {
+        int[] bounds = ContainerContentsFetcher.boundsOf(Arrays.asList(new BlockPos(1, 64, 1), new BlockPos(5, 70, 3)));
+        assert Arrays.equals(bounds, new int[] { 1, 64, 1, 5, 70, 3 }) : Arrays.toString(bounds);
+    }
+
+    static void parseResponseMapsRelativePositions()
+    {
+        NBTTagCompound inside = chest(0, stick(1));
+        inside.setInteger("x", 4);
+        inside.setInteger("y", 6);
+        inside.setInteger("z", 2);
+        NBTTagCompound outside = chest();
+        outside.setInteger("x", 9);
+        outside.setInteger("y", 0);
+        outside.setInteger("z", 0);
+
+        NBTTagList list = new NBTTagList();
+        list.appendTag(inside);
+        list.appendTag(outside);
+        NBTTagCompound region = new NBTTagCompound();
+        region.setTag("BlockEntities", list);
+        NBTTagCompound regions = new NBTTagCompound();
+        regions.setTag("contents", region);
+        NBTTagCompound response = new NBTTagCompound();
+        response.setTag("Regions", regions);
+
+        Long2ObjectOpenHashMap<NBTTagCompound> found = ContainerContentsFetcher.parseResponse(new int[] { 1, 64, 1, 5, 70, 3 }, response);
+        assert found.size() == 1 : found;
+        assert found.containsKey(new BlockPos(5, 70, 3).toLong()) : found;
+    }
+
+    static void unloadedChunkIsPending()
+    {
+        SchematicVerifier v = verifier(new ArrayList<>(), chest(0, stick(5)));
+        ContainerContentsFetcher.applyResults(v, Collections.singletonList(CHEST_POS), new Long2ObjectOpenHashMap<>());
+        assert v.getPendingContentsCount() == 1;
+        assert wrong(v) == 0;
+    }
+
+    static void failuresStopRequests()
+    {
+        ContainerContentsFetcher fetcher = new ContainerContentsFetcher();
+        SchematicVerifier v = verifier(new ArrayList<>(), chest(0, stick(5)));
+
+        for (int i = 0; i < 4; ++i)
+        {
+            fetcher.queue(v, Collections.singletonList(CHEST_POS));
+        }
+
+        for (int i = 0; i < 3; ++i)
+        {
+            fetcher.markSent(fetcher.pollQueued(), 1000L);
+        }
+
+        fetcher.expire(1000L + 6000L);
+        assert v.isContentsUnavailable();
+        assert fetcher.getQueuedCount() == 0 : fetcher.getQueuedCount();
     }
 
     private static NBTTagCompound withId(String id)

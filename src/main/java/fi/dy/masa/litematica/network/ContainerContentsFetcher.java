@@ -1,0 +1,331 @@
+package fi.dy.masa.litematica.network;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import javax.annotation.Nullable;
+import io.netty.buffer.Unpooled;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.inventory.GuiContainer;
+import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.nbt.NBTTagCompound;
+import net.minecraft.nbt.NBTTagList;
+import net.minecraft.network.PacketBuffer;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.RayTraceResult;
+import net.minecraft.world.World;
+import fi.dy.masa.malilib.network.PacketSplitter;
+import fi.dy.masa.malilib.util.game.WorldUtils;
+import fi.dy.masa.malilib.util.game.wrap.GameUtils;
+import fi.dy.masa.malilib.util.game.wrap.NbtWrap;
+import fi.dy.masa.malilib.util.nbt.NbtUtils;
+import fi.dy.masa.litematica.schematic.verifier.SchematicVerifier;
+import fi.dy.masa.litematica.schematic.verifier.SchematicVerifierManager;
+
+/**
+ * Gets the world contents of the containers the Schematic Verifier compares: directly from the
+ * integrated server world in single player, and with litematica:save requests in multiplayer.
+ */
+public class ContainerContentsFetcher
+{
+    public static final ContainerContentsFetcher INSTANCE = new ContainerContentsFetcher();
+
+    protected static final String REGION_NAME = "contents";
+    protected static final int MAX_PENDING = 4;
+    protected static final long MIN_INTERVAL_MS = 250L;
+    protected static final long TIMEOUT_MS = 5000L;
+    protected static final int MAX_FAILURES = 3;
+    protected static final int LOCAL_POSITIONS_PER_TICK = 64;
+
+    public static class Batch
+    {
+        protected final SchematicVerifier verifier;
+        protected final List<BlockPos> positions;
+        protected final int[] bounds;
+
+        protected Batch(SchematicVerifier verifier, List<BlockPos> positions)
+        {
+            this.verifier = verifier;
+            this.positions = positions;
+            this.bounds = boundsOf(positions);
+        }
+    }
+
+    protected static class Pending
+    {
+        protected final Batch batch;
+        protected final long sentTime;
+
+        protected Pending(Batch batch, long sentTime)
+        {
+            this.batch = batch;
+            this.sentTime = sentTime;
+        }
+    }
+
+    protected final ArrayDeque<Batch> queue = new ArrayDeque<>();
+    protected final ConcurrentHashMap<UUID, Pending> pending = new ConcurrentHashMap<>();
+    protected volatile int failures;
+    protected long lastSendTime;
+    protected boolean containerOpen;
+    @Nullable protected BlockPos openedContainerPos;
+
+    public void queue(SchematicVerifier verifier, Collection<BlockPos> positions)
+    {
+        if (positions.isEmpty())
+        {
+            return;
+        }
+
+        if (this.failures >= MAX_FAILURES)
+        {
+            verifier.setContentsUnavailable(true);
+            return;
+        }
+
+        this.queue.add(new Batch(verifier, new ArrayList<>(positions)));
+    }
+
+    public void onTick(Minecraft mc)
+    {
+        this.checkContainerClosed(mc);
+
+        if (mc.world == null || this.queue.isEmpty() && this.pending.isEmpty())
+        {
+            return;
+        }
+
+        if (GameUtils.isSinglePlayer())
+        {
+            this.readLocally(mc);
+        }
+        else if (mc.getConnection() != null)
+        {
+            this.sendRequests(mc.getConnection(), System.currentTimeMillis());
+        }
+    }
+
+    public void reset()
+    {
+        this.queue.clear();
+        this.pending.clear();
+        this.failures = 0;
+        this.containerOpen = false;
+        this.openedContainerPos = null;
+    }
+
+    public int getQueuedCount()
+    {
+        return this.queue.size();
+    }
+
+    @Nullable
+    public Batch pollQueued()
+    {
+        return this.queue.poll();
+    }
+
+    /** Re-checks a tracked container after the player closes its GUI, since that changes no block */
+    protected void checkContainerClosed(Minecraft mc)
+    {
+        if (mc.currentScreen instanceof GuiContainer)
+        {
+            if (this.containerOpen == false)
+            {
+                RayTraceResult trace = mc.objectMouseOver;
+                this.containerOpen = true;
+                this.openedContainerPos = trace != null && trace.typeOfHit == RayTraceResult.Type.BLOCK ? trace.getBlockPos() : null;
+            }
+
+            return;
+        }
+
+        if (this.containerOpen)
+        {
+            this.containerOpen = false;
+            BlockPos pos = this.openedContainerPos;
+            SchematicVerifier verifier = SchematicVerifierManager.INSTANCE.getSelectedVerifier();
+
+            if (pos != null && verifier != null && verifier.isContentsCheckEnabled() && verifier.isExpectedContainer(pos.toLong()))
+            {
+                this.queue(verifier, Collections.singletonList(pos));
+            }
+        }
+    }
+
+    protected void readLocally(Minecraft mc)
+    {
+        World world = WorldUtils.getBestWorld(mc);
+        int count = 0;
+
+        while (world != null && count < LOCAL_POSITIONS_PER_TICK && this.queue.isEmpty() == false)
+        {
+            Batch batch = this.queue.poll();
+            Long2ObjectOpenHashMap<NBTTagCompound> found = new Long2ObjectOpenHashMap<>();
+
+            for (BlockPos pos : batch.positions)
+            {
+                TileEntity te = world.getTileEntity(pos);
+
+                if (te != null)
+                {
+                    found.put(pos.toLong(), te.writeToNBT(new NBTTagCompound()));
+                }
+            }
+
+            applyResults(batch.verifier, batch.positions, found);
+            count += batch.positions.size();
+        }
+    }
+
+    protected void sendRequests(NetHandlerPlayClient handler, long now)
+    {
+        this.expire(now);
+
+        if (this.pending.size() < MAX_PENDING && this.queue.isEmpty() == false && now - this.lastSendTime >= MIN_INTERVAL_MS)
+        {
+            Batch batch = this.queue.poll();
+            UUID id = this.markSent(batch, now);
+            sendRequest(id, batch.bounds, handler);
+        }
+    }
+
+    public UUID markSent(Batch batch, long now)
+    {
+        UUID id = UUID.randomUUID();
+        this.pending.put(id, new Pending(batch, now));
+        this.lastSendTime = now;
+        return id;
+    }
+
+    /** Drops the requests that got no answer in time, and gives up after too many of them */
+    public void expire(long now)
+    {
+        Iterator<Map.Entry<UUID, Pending>> iter = this.pending.entrySet().iterator();
+
+        while (iter.hasNext())
+        {
+            if (now - iter.next().getValue().sentTime > TIMEOUT_MS)
+            {
+                iter.remove();
+                ++this.failures;
+            }
+        }
+
+        if (this.failures >= MAX_FAILURES)
+        {
+            this.pending.values().forEach(p -> p.batch.verifier.setContentsUnavailable(true));
+            this.queue.forEach(b -> b.verifier.setContentsUnavailable(true));
+            this.pending.clear();
+            this.queue.clear();
+        }
+    }
+
+    /**
+     * Called for every litematica:save response.
+     * @return true if the response belongs to one of the contents requests, false if it is not ours
+     */
+    public boolean onResponse(UUID id, NBTTagCompound tag)
+    {
+        Pending request = this.pending.remove(id);
+
+        if (request == null)
+        {
+            return false;
+        }
+
+        this.failures = 0;
+        Batch batch = request.batch;
+        Long2ObjectOpenHashMap<NBTTagCompound> found = parseResponse(batch.bounds, tag);
+        GameUtils.getClient().addScheduledTask(() -> applyResults(batch.verifier, batch.positions, found));
+
+        return true;
+    }
+
+    /** Positions without a tile entity in the answer (for example in a chunk the server has unloaded) stay pending */
+    public static void applyResults(SchematicVerifier verifier, Collection<BlockPos> positions, Long2ObjectOpenHashMap<NBTTagCompound> found)
+    {
+        for (BlockPos pos : positions)
+        {
+            verifier.setFoundContents(pos.toLong(), found.get(pos.toLong()));
+        }
+    }
+
+    public static int[] boundsOf(Collection<BlockPos> positions)
+    {
+        int[] b = { Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE };
+
+        for (BlockPos pos : positions)
+        {
+            b[0] = Math.min(b[0], pos.getX());
+            b[1] = Math.min(b[1], pos.getY());
+            b[2] = Math.min(b[2], pos.getZ());
+            b[3] = Math.max(b[3], pos.getX());
+            b[4] = Math.max(b[4], pos.getY());
+            b[5] = Math.max(b[5], pos.getZ());
+        }
+
+        return b;
+    }
+
+    /** Gets the tile entities of the answer by their world position. Entries outside of the bounds are dropped. */
+    public static Long2ObjectOpenHashMap<NBTTagCompound> parseResponse(int[] bounds, NBTTagCompound response)
+    {
+        Long2ObjectOpenHashMap<NBTTagCompound> map = new Long2ObjectOpenHashMap<>();
+        NBTTagCompound region = NbtWrap.getCompound(NbtWrap.getCompound(response, "Regions"), REGION_NAME);
+        NBTTagList list = NbtWrap.getListOfCompounds(region, "BlockEntities");
+
+        for (int i = 0; i < NbtWrap.getListSize(list); ++i)
+        {
+            NBTTagCompound tag = NbtWrap.getCompoundAt(list, i);
+
+            if (NbtWrap.containsInt(tag, "x") == false || NbtWrap.containsInt(tag, "y") == false || NbtWrap.containsInt(tag, "z") == false)
+            {
+                continue;
+            }
+
+            int x = bounds[0] + NbtWrap.getInt(tag, "x");
+            int y = bounds[1] + NbtWrap.getInt(tag, "y");
+            int z = bounds[2] + NbtWrap.getInt(tag, "z");
+
+            if (x <= bounds[3] && y <= bounds[4] && z <= bounds[5] && x >= bounds[0] && y >= bounds[1] && z >= bounds[2])
+            {
+                map.put(new BlockPos(x, y, z).toLong(), tag);
+            }
+        }
+
+        return map;
+    }
+
+    protected static void sendRequest(UUID id, int[] bounds, NetHandlerPlayClient handler)
+    {
+        // Same format as ServerContainerSync#sendRequest
+        NBTTagCompound dataTypesTag = new NBTTagCompound();
+        NbtWrap.putBoolean(dataTypesTag, "Blocks", false);
+        NbtWrap.putBoolean(dataTypesTag, "BlockEntities", true);
+        NbtWrap.putBoolean(dataTypesTag, "BlockTicks", false);
+        NbtWrap.putBoolean(dataTypesTag, "Entities", false);
+        NbtWrap.putBoolean(dataTypesTag, "ExposedBlocksOnly", false);
+
+        NBTTagCompound regionsTag = new NBTTagCompound();
+        NbtWrap.putIntArray(regionsTag, REGION_NAME, bounds);
+
+        NBTTagCompound tag = new NBTTagCompound();
+        NbtUtils.writeUUID(tag, id);
+        NbtWrap.putString(tag, "SaveMethod", "AllAtOnce");
+        NbtWrap.putTag(tag, "RequestedData", dataTypesTag);
+        NbtWrap.putTag(tag, "Regions", regionsTag);
+
+        PacketBuffer buf = new PacketBuffer(Unpooled.buffer());
+        buf.writeCompoundTag(tag);
+        PacketSplitter.send(SchematicSavePacketHandler.INSTANCE.channelId, buf, handler);
+    }
+}

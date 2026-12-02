@@ -3,6 +3,7 @@ package fi.dy.masa.litematica.event;
 import javax.annotation.Nullable;
 import net.minecraft.client.multiplayer.WorldClient;
 import fi.dy.masa.litematica.data.DataManager;
+import fi.dy.masa.litematica.network.ContainerContentsFetcher;
 import fi.dy.masa.litematica.network.ServerContainerSync;
 import fi.dy.masa.litematica.network.ServerPasterPacketHandler;
 import fi.dy.masa.litematica.world.SchematicWorldHandler;
@@ -29,6 +30,7 @@ public class ClientWorldChangeHandler implements fi.dy.masa.malilib.event.Client
         // when the player and thus the connection exist. In the pre hook they are still null on the first join.
         ServerPasterPacketHandler.INSTANCE.onClientWorldChange(worldAfter);
         ServerContainerSync.INSTANCE.reset();
+        ContainerContentsFetcher.INSTANCE.reset();
 
         if (worldAfter != null)
         {
