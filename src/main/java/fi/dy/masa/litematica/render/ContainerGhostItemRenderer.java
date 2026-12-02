@@ -107,7 +107,10 @@ public class ContainerGhostItemRenderer
                 mc.getRenderItem().renderItemOverlays(mc.fontRenderer, wanted, x, y);
                 RenderHelper.disableStandardItemLighting();
                 GlStateManager.disableLighting();
+                // Items are drawn at a higher z, so without this the fill ends up behind them
+                GlStateManager.disableDepth();
                 Gui.drawRect(x, y, x + 16, y + 16, GHOST_FILL);
+                GlStateManager.enableDepth();
             }
             else if ((wanted == null) != real.isEmpty() ||
                      (wanted != null && (wanted.getCount() != real.getCount() ||
