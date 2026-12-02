@@ -14,6 +14,8 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityMinecartContainer;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
@@ -47,6 +49,7 @@ public class MaterialListContainers extends MaterialListBase implements Containe
     private final Long2ObjectOpenHashMap<NBTTagCompound> expected = new Long2ObjectOpenHashMap<>();
     private final Long2ObjectOpenHashMap<Object2LongOpenHashMap<ItemType>> placedByPos = new Long2ObjectOpenHashMap<>();
     private Object2LongOpenHashMap<ItemType> counts = new Object2LongOpenHashMap<>();
+    private final LongOpenHashSet cartKeys = new LongOpenHashSet();
     private final LongOpenHashSet pendingContainers = new LongOpenHashSet();
     private boolean contentsUnavailable;
 
@@ -129,6 +132,7 @@ public class MaterialListContainers extends MaterialListBase implements Containe
         this.expected.clear();
         this.placedByPos.clear();
         this.pendingContainers.clear();
+        this.cartKeys.clear();
 
         if (this.placement != null)
         {
@@ -160,6 +164,18 @@ public class MaterialListContainers extends MaterialListBase implements Containe
                 this.expected.put(pos.toLong(), tag);
                 this.pendingContainers.add(pos.toLong());
                 perChunk.computeIfAbsent(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4), k -> new ArrayList<>()).add(pos);
+            }
+        }
+
+        // shortcut: two carts in one block share a key, the last one wins; upgrade by keying on the entity UUID.
+        for (Entity entity : new ArrayList<>(world.loadedEntityList))
+        {
+            BlockPos pos = new BlockPos(entity);
+
+            if (entity instanceof EntityMinecartContainer && this.isInPlacement(pos))
+            {
+                this.expected.put(pos.toLong(), entity.writeToNBT(new NBTTagCompound()));
+                this.cartKeys.add(pos.toLong());
             }
         }
 
@@ -210,6 +226,18 @@ public class MaterialListContainers extends MaterialListBase implements Containe
         this.rebuildEntries();
     }
 
+    /** Reads the cart inventory that the client has after its GUI was closed, and matches it to the schematic cart */
+    public void onCartClosed(EntityMinecartContainer cart)
+    {
+        WorldSchematic world = SchematicWorldHandler.getSchematicWorld();
+        EntityMinecartContainer schematicCart = world != null ? ContainerContentsFetcher.findSchematicCart(cart, world) : null;
+
+        if (schematicCart != null)
+        {
+            this.setFoundContents(new BlockPos(schematicCart).toLong(), ContainerContentsFetcher.cartContents(cart));
+        }
+    }
+
     @Override
     public void setContentsUnavailable(boolean unavailable)
     {
@@ -230,7 +258,8 @@ public class MaterialListContainers extends MaterialListBase implements Containe
     @Override
     public boolean isExpectedContainer(long posLong)
     {
-        return this.expected.containsKey(posLong);
+        // The carts are not read from the world by position
+        return this.expected.containsKey(posLong) && this.cartKeys.contains(posLong) == false;
     }
 
     void setExpectedForTest(long posLong, NBTTagCompound tag)

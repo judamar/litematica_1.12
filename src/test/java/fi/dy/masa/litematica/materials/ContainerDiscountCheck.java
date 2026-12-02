@@ -25,6 +25,7 @@ public class ContainerDiscountCheck
         failed += runner.run("foundContentsLowerTheMissingCount", ContainerDiscountCheck::foundContentsLowerTheMissingCount);
         failed += runner.run("closingFindsDoubleChestNeighbours", ContainerDiscountCheck::closingFindsDoubleChestNeighbours);
         failed += runner.run("unavailableAndPendingAreReported", ContainerDiscountCheck::unavailableAndPendingAreReported);
+        failed += runner.run("nearestCartMatchesIdAndDistance", ContainerDiscountCheck::nearestCartMatchesIdAndDistance);
         return failed;
     }
 
@@ -107,5 +108,15 @@ public class ContainerDiscountCheck
 
         list.setContentsUnavailable(true);
         assert list.isContentsUnavailable();
+    }
+
+    static void nearestCartMatchesIdAndDistance()
+    {
+        List<double[]> positions = Arrays.asList(new double[] { 0.9, 0, 0 }, new double[] { 0.2, 0, 0 }, new double[] { 0.1, 0, 0 });
+        List<String> ids = Arrays.asList("chest", "chest", "hopper");
+
+        assert ContainerContentsFetcher.findNearest(positions, ids, "chest", 0, 0, 0, 1.0) == 1;
+        assert ContainerContentsFetcher.findNearest(positions, ids, "furnace", 0, 0, 0, 1.0) == -1;
+        assert ContainerContentsFetcher.findNearest(positions, ids, "chest", 5, 0, 0, 1.0) == -1;
     }
 }

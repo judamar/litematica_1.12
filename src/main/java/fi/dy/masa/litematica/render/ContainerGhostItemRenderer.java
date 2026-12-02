@@ -17,6 +17,8 @@ import net.minecraft.client.gui.GuiHopper;
 import net.minecraft.client.gui.inventory.GuiShulkerBox;
 import net.minecraft.client.renderer.GlStateManager;
 import net.minecraft.client.renderer.RenderHelper;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityMinecartContainer;
 import net.minecraft.entity.player.InventoryPlayer;
 import net.minecraft.inventory.ClickType;
 import net.minecraft.inventory.Slot;
@@ -56,7 +58,9 @@ public class ContainerGhostItemRenderer
         // The inventory screen is a GuiContainer too, and the container block that the player looks at is not its container
         buttonVisible = false;
 
-        if (pos == null || world == null ||
+        Entity cart = ContainerContentsFetcher.INSTANCE.getOpenedEntity();
+
+        if ((pos == null && (cart == null || cart.isDead)) || world == null ||
             (gui instanceof GuiChest || gui instanceof GuiHopper || gui instanceof GuiDispenser || gui instanceof GuiShulkerBox) == false)
         {
             return;
@@ -72,10 +76,10 @@ public class ContainerGhostItemRenderer
             }
         }
 
-        TreeMap<Integer, ItemStack> expected = slotsForGui(containerSlots, pos, p -> {
+        TreeMap<Integer, ItemStack> expected = pos != null ? slotsForGui(containerSlots, pos, p -> {
             TileEntity te = world.getTileEntity(p);
             return te != null ? te.writeToNBT(new NBTTagCompound()) : null;
-        }, p -> world.getBlockState(p).getBlock());
+        }, p -> world.getBlockState(p).getBlock()) : cartSlots(containerSlots, cart, world);
 
         if (expected.isEmpty())
         {
@@ -176,6 +180,18 @@ public class ContainerGhostItemRenderer
         }
 
         return false;
+    }
+
+    private static TreeMap<Integer, ItemStack> cartSlots(int containerSlotCount, Entity cart, WorldSchematic world)
+    {
+        EntityMinecartContainer schematicCart = ContainerContentsFetcher.findSchematicCart(cart, world);
+
+        if (schematicCart != null && schematicCart.getSizeInventory() == containerSlotCount)
+        {
+            return ContainerContentsComparator.readSlots(schematicCart.writeToNBT(new NBTTagCompound()));
+        }
+
+        return new TreeMap<>();
     }
 
     private static void startFill(GuiContainer gui)

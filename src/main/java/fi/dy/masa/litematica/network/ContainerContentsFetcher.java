@@ -17,6 +17,11 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.inventory.GuiContainer;
 import net.minecraft.client.network.NetHandlerPlayClient;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.item.EntityMinecartContainer;
+import net.minecraft.inventory.ItemStackHelper;
+import net.minecraft.util.NonNullList;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.nbt.NBTTagList;
 import net.minecraft.network.PacketBuffer;
@@ -82,6 +87,7 @@ public class ContainerContentsFetcher
     protected long lastSendTime;
     protected boolean containerOpen;
     @Nullable protected BlockPos openedContainerPos;
+    @Nullable protected Entity openedEntity;
 
     public void queue(ContainerContentsTarget verifier, Collection<BlockPos> positions)
     {
@@ -125,6 +131,66 @@ public class ContainerContentsFetcher
         this.failures = 0;
         this.containerOpen = false;
         this.openedContainerPos = null;
+        this.openedEntity = null;
+    }
+
+    @Nullable
+    public Entity getOpenedEntity()
+    {
+        return this.openedEntity;
+    }
+
+    /** The index of the nearest position that has the given id and is at most maxDist away, or -1 */
+    public static int findNearest(List<double[]> positions, List<String> ids, String id, double x, double y, double z, double maxDist)
+    {
+        int best = -1;
+        double bestDist = maxDist * maxDist;
+
+        for (int i = 0; i < positions.size(); ++i)
+        {
+            double[] p = positions.get(i);
+            double dist = (p[0] - x) * (p[0] - x) + (p[1] - y) * (p[1] - y) + (p[2] - z) * (p[2] - z);
+
+            if (ids.get(i).equals(id) && dist <= bestDist)
+            {
+                best = i;
+                bestDist = dist;
+            }
+        }
+
+        return best;
+    }
+
+    /** The minecart of the same class that is nearest to the given (real world) cart in the schematic world, or null */
+    @Nullable
+    public static EntityMinecartContainer findSchematicCart(Entity cart, World schematicWorld)
+    {
+        List<EntityMinecartContainer> carts = schematicWorld.getEntitiesWithinAABB(EntityMinecartContainer.class,
+                                                                                    cart.getEntityBoundingBox().grow(1.0));
+        List<double[]> positions = new ArrayList<>();
+        List<String> ids = new ArrayList<>();
+
+        for (EntityMinecartContainer c : carts)
+        {
+            positions.add(new double[] { c.posX, c.posY, c.posZ });
+            ids.add(c.getClass().getName());
+        }
+
+        int i = findNearest(positions, ids, cart.getClass().getName(), cart.posX, cart.posY, cart.posZ, 1.0);
+        return i >= 0 ? carts.get(i) : null;
+    }
+
+    /** The Items of a cart's current inventory, in the same form as a container tile entity's tag */
+    public static NBTTagCompound cartContents(EntityMinecartContainer cart)
+    {
+        NonNullList<ItemStack> items = NonNullList.withSize(cart.getSizeInventory(), ItemStack.EMPTY);
+
+        for (int i = 0; i < items.size(); ++i)
+        {
+            items.set(i, cart.getStackInSlot(i));
+        }
+
+        return ItemStackHelper.saveAllItems(new NBTTagCompound(), items);
     }
 
     @Nullable
@@ -154,6 +220,8 @@ public class ContainerContentsFetcher
                 RayTraceResult trace = mc.objectMouseOver;
                 this.containerOpen = true;
                 this.openedContainerPos = trace != null && trace.typeOfHit == RayTraceResult.Type.BLOCK ? trace.getBlockPos() : null;
+                this.openedEntity = trace != null && trace.typeOfHit == RayTraceResult.Type.ENTITY &&
+                                    trace.entityHit instanceof EntityMinecartContainer ? trace.entityHit : null;
             }
 
             return;
@@ -176,6 +244,13 @@ public class ContainerContentsFetcher
             {
                 this.queue(list, positionsToRecheck(list, pos));
             }
+
+            if (this.openedEntity instanceof EntityMinecartContainer && list != null && list.isForPlacement())
+            {
+                list.onCartClosed((EntityMinecartContainer) this.openedEntity);
+            }
+
+            this.openedEntity = null;
         }
     }
 
