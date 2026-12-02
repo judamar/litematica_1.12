@@ -30,8 +30,8 @@ import fi.dy.masa.litematica.world.WorldSchematic;
 /** Shows the items that the schematic container has in an opened container GUI */
 public class ContainerGhostItemRenderer
 {
-    // Close to the slot background colour, so the ghost item shows only faintly
-    private static final int GHOST_FILL = 0x808B8B8B;
+    private static final int MISSING_FILL = 0x90FFD700;
+    private static final int PARTIAL_FILL = 0x9000A0FF;
     private static int buttonX, buttonY, buttonW;
     private static boolean buttonVisible;
     private static ItemStack hoveredGhost = ItemStack.EMPTY;
@@ -102,26 +102,29 @@ public class ContainerGhostItemRenderer
             int x = guiX + slot.xPos;
             int y = guiY + slot.yPos;
 
+            boolean sameType = wanted != null && real.isEmpty() == false &&
+                               new ItemType(wanted, false, true).equals(new ItemType(real, false, true));
+
             if (wanted != null && real.isEmpty())
             {
+                // Drawn before the item, so it is a background colour behind the ghost
+                Gui.drawRect(x, y, x + 16, y + 16, MISSING_FILL);
                 RenderHelper.enableGUIStandardItemLighting();
                 mc.getRenderItem().renderItemAndEffectIntoGUI(wanted, x, y);
                 mc.getRenderItem().renderItemOverlays(mc.fontRenderer, wanted, x, y);
                 RenderHelper.disableStandardItemLighting();
                 GlStateManager.disableLighting();
-                // Items are drawn at a higher z, so without this the fill ends up behind them
-                GlStateManager.disableDepth();
-                Gui.drawRect(x, y, x + 16, y + 16, GHOST_FILL);
-                GlStateManager.enableDepth();
 
                 if (mouseX >= x && mouseX < x + 16 && mouseY >= y && mouseY < y + 16)
                 {
                     hoveredGhost = wanted;
                 }
             }
-            else if ((wanted == null) != real.isEmpty() ||
-                     (wanted != null && (wanted.getCount() != real.getCount() ||
-                                         new ItemType(wanted, false, true).equals(new ItemType(real, false, true)) == false)))
+            else if (sameType && real.getCount() < wanted.getCount())
+            {
+                Gui.drawRect(x, y, x + 16, y + 16, PARTIAL_FILL);
+            }
+            else if ((wanted == null) != real.isEmpty() || (wanted != null && (sameType == false || real.getCount() != wanted.getCount())))
             {
                 Gui.drawRect(x, y, x + 16, y + 16, DIFFERENT_FILL);
             }
