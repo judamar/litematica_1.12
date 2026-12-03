@@ -20,6 +20,7 @@ public abstract class MixinGuiContainer extends net.minecraft.client.gui.GuiScre
             MaterialListHudRenderer.renderSlotHighlights((net.minecraft.client.gui.inventory.GuiContainer) (Object) this);
         }
 
+        ContainerGhostItemRenderer.renderFinderHighlights((net.minecraft.client.gui.inventory.GuiContainer) (Object) this);
         ContainerGhostItemRenderer.render((net.minecraft.client.gui.inventory.GuiContainer) (Object) this, mouseX, mouseY);
     }
 

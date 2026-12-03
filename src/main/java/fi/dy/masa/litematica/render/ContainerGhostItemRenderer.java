@@ -39,6 +39,7 @@ import fi.dy.masa.litematica.world.WorldSchematic;
 public class ContainerGhostItemRenderer
 {
     private static final int MISSING_FILL = 0x90FFD700;
+    private static final int FINDER_FILL = 0xB030FF30;
     private static final int PARTIAL_FILL = 0x9000A0FF;
     private static int buttonX, buttonY, buttonW;
     private static int fillX, fillW;
@@ -146,6 +147,31 @@ public class ContainerGhostItemRenderer
             else if ((wanted == null) != real.isEmpty() || (wanted != null && (sameType == false || real.getCount() != wanted.getCount())))
             {
                 Gui.drawRect(x, y, x + 16, y + 16, DIFFERENT_FILL);
+            }
+        }
+
+        GlStateManager.color(1f, 1f, 1f, 1f);
+    }
+
+    /** Marks the slots holding what the active Material Finder looks for, loose or inside a shulker box. */
+    public static void renderFinderHighlights(GuiContainer gui)
+    {
+        if (Configs.InfoOverlays.MATERIAL_FINDER.getBooleanValue() == false)
+        {
+            return;
+        }
+
+        java.util.function.Predicate<ItemStack> wanted = fi.dy.masa.litematica.materials.MaterialFinder.INSTANCE.wantedMatcher();
+        int guiX = InventoryScreenUtils.getGuiPosX(gui);
+        int guiY = InventoryScreenUtils.getGuiPosY(gui);
+
+        for (Slot slot : gui.inventorySlots.inventorySlots)
+        {
+            if ((slot.inventory instanceof InventoryPlayer) == false && wanted.test(slot.getStack()))
+            {
+                int x = guiX + slot.xPos;
+                int y = guiY + slot.yPos;
+                Gui.drawRect(x - 1, y - 1, x + 17, y + 17, FINDER_FILL);
             }
         }
 

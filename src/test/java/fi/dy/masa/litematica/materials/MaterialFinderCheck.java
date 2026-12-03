@@ -33,6 +33,7 @@ public class MaterialFinderCheck
         failed += runner.run("untrackedPositionIsIgnored", MaterialFinderCheck::untrackedPositionIsIgnored);
         failed += runner.run("textLinesCapAtThreeWithMore", MaterialFinderCheck::textLinesCapAtThreeWithMore);
         failed += runner.run("manualSelectionOverridesHud", MaterialFinderCheck::manualSelectionOverridesHud);
+        failed += runner.run("wantedMatcherFindsLooseAndNested", MaterialFinderCheck::wantedMatcherFindsLooseAndNested);
         failed += runner.run("clearedSelectionFallsBackToHud", MaterialFinderCheck::clearedSelectionFallsBackToHud);
         failed += runner.run("filterIsCaseInsensitiveSubstring", MaterialFinderCheck::filterIsCaseInsensitiveSubstring);
         failed += runner.run("selectionKeyIgnoresNbtAndCount", MaterialFinderCheck::selectionKeyIgnoresNbtAndCount);
@@ -179,5 +180,19 @@ public class MaterialFinderCheck
         assert t.size() == 4 && t.get(0).contains(" x10 ") && t.get(0).endsWith(StringUtils.translate("litematica.label.material_finder.in_shulker")) : t;
         assert t.get(1).endsWith(" x9") && t.get(3).equals(StringUtils.translate("litematica.label.material_finder.more", 2)) : t;
         assert MaterialFinder.textLines(l.subList(0, 2)).size() == 2;
+    }
+
+    static void wantedMatcherFindsLooseAndNested()
+    {
+        MaterialFinder f = new MaterialFinder();
+        f.addSelected(new ItemStack(Blocks.PISTON));
+        java.util.function.Predicate<ItemStack> wanted = f.wantedMatcher();
+        ItemStack box = new ItemStack(Blocks.PURPLE_SHULKER_BOX);
+        box.setTagInfo("BlockEntityTag", ContainerItemCounterCheck.container(new ItemStack(Blocks.PISTON, 3)));
+        assert wanted.test(new ItemStack(Blocks.PISTON, 2));
+        assert wanted.test(box);
+        assert wanted.test(new ItemStack(Blocks.DIRT)) == false;
+        assert wanted.test(ItemStack.EMPTY) == false;
+        assert new MaterialFinder().wantedMatcher().test(new ItemStack(Blocks.PISTON)) == false;
     }
 }

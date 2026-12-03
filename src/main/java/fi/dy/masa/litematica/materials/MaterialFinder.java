@@ -91,6 +91,31 @@ public class MaterialFinder implements ContainerContentsTarget
     }
 
     /** The key ignores NBT and count; the stack is copied because ItemType would keep the caller's one */
+    /** Tells whether a stack is (or, for a shulker box, holds) one of the items the finder looks for. Reads the set once. */
+    public java.util.function.Predicate<ItemStack> wantedMatcher()
+    {
+        if (this.readHudMissing() == false)
+        {
+            return stack -> false;
+        }
+
+        Map<ItemType, Long> wanted = this.missing;
+        boolean nbt = this.checkNbt;
+
+        return stack -> {
+            if (stack.isEmpty())
+            {
+                return false;
+            }
+
+            NBTTagCompound tag = new NBTTagCompound();
+            net.minecraft.nbt.NBTTagList items = new net.minecraft.nbt.NBTTagList();
+            items.appendTag(stack.writeToNBT(new NBTTagCompound()));
+            tag.setTag("Items", items);
+            return match(wanted, nbt, tag).isEmpty() == false;
+        };
+    }
+
     public static ItemType selectionKey(ItemStack stack)
     {
         ItemStack copy = stack.copy();
