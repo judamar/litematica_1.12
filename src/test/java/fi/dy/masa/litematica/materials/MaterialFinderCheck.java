@@ -1,6 +1,7 @@
 package fi.dy.masa.litematica.materials;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -31,7 +32,57 @@ public class MaterialFinderCheck
         failed += runner.run("unavailableClearsPendingOnce", MaterialFinderCheck::unavailableClearsPendingOnce);
         failed += runner.run("untrackedPositionIsIgnored", MaterialFinderCheck::untrackedPositionIsIgnored);
         failed += runner.run("textLinesCapAtThreeWithMore", MaterialFinderCheck::textLinesCapAtThreeWithMore);
+        failed += runner.run("manualSelectionOverridesHud", MaterialFinderCheck::manualSelectionOverridesHud);
+        failed += runner.run("clearedSelectionFallsBackToHud", MaterialFinderCheck::clearedSelectionFallsBackToHud);
+        failed += runner.run("filterIsCaseInsensitiveSubstring", MaterialFinderCheck::filterIsCaseInsensitiveSubstring);
+        failed += runner.run("selectionKeyIgnoresNbtAndCount", MaterialFinderCheck::selectionKeyIgnoresNbtAndCount);
         return failed;
+    }
+
+    static void manualSelectionOverridesHud()
+    {
+        MaterialFinder f = new MaterialFinder();
+        ItemStack named = new ItemStack(Blocks.PISTON, 5);
+        named.setStackDisplayName("x");
+        f.addSelected(new ItemStack(Blocks.PISTON));
+        long p = 11L;
+        f.trackForTest(p);
+        f.setFoundContents(p, ContainerItemCounterCheck.container(named, new ItemStack(Blocks.DIRT, 3)));
+        List<MaterialFinder.Line> l = f.getMarkers().get(p);
+        assert l != null && l.size() == 1 && l.get(0).count == 5 : l;
+    }
+
+    static void clearedSelectionFallsBackToHud()
+    {
+        MaterialFinder f = new MaterialFinder();
+        f.addSelected(new ItemStack(Blocks.PISTON));
+        f.clearSelection();
+        assert f.hasSelection() == false;
+        long p = 12L;
+        f.trackForTest(p);
+        f.setFoundContents(p, ContainerItemCounterCheck.container(new ItemStack(Blocks.PISTON, 1)));
+        assert f.getMarkers().isEmpty();
+    }
+
+    static void filterIsCaseInsensitiveSubstring()
+    {
+        List<ItemStack> all = Arrays.asList(new ItemStack(Blocks.PISTON), new ItemStack(Blocks.STICKY_PISTON), new ItemStack(Items.STICK));
+        List<ItemStack> r = MaterialFinder.filter(all, "PIST");
+        assert r.size() == 2 && r.get(0).getItem() == Item.getItemFromBlock(Blocks.PISTON) : r;
+        assert MaterialFinder.filter(all, "").size() == 3;
+        assert MaterialFinder.filter(all, "zzz").isEmpty();
+    }
+
+    static void selectionKeyIgnoresNbtAndCount()
+    {
+        MaterialFinder f = new MaterialFinder();
+        ItemStack named = new ItemStack(Items.STICK, 37);
+        named.setStackDisplayName("x");
+        assert f.toggleSelected(named);
+        assert f.isSelected(new ItemStack(Items.STICK));
+        assert f.toggleSelected(new ItemStack(Items.STICK)) == false && f.hasSelection() == false;
+        f.addSelected(ItemStack.EMPTY);
+        assert f.hasSelection() == false;
     }
 
     static void matchListsOnlyMissingSortedByCount()

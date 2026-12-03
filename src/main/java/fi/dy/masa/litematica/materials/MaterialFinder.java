@@ -2,13 +2,17 @@ package fi.dy.masa.litematica.materials;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.Nullable;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.objects.Object2LongOpenHashMap;
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.math.BlockPos;
@@ -34,6 +38,7 @@ public class MaterialFinder implements ContainerContentsTarget
     private Map<ItemType, Long> missing = new HashMap<>();
     private boolean checkNbt;
     private boolean missingFixed;
+    private final Set<ItemType> selection = new HashSet<>();
     private boolean contentsUnavailable;
 
     MaterialFinder()
@@ -45,6 +50,14 @@ public class MaterialFinder implements ContainerContentsTarget
     {
         if (this.missingFixed)
         {
+            return true;
+        }
+
+        if (this.selection.isEmpty() == false)
+        {
+            this.missing = new HashMap<>();
+            this.selection.forEach(t -> this.missing.put(t, Long.MAX_VALUE));
+            this.checkNbt = false;
             return true;
         }
 
@@ -75,6 +88,60 @@ public class MaterialFinder implements ContainerContentsTarget
         }
 
         return this.missing.isEmpty() == false;
+    }
+
+    /** The key ignores NBT and count; the stack is copied because ItemType would keep the caller's one */
+    public static ItemType selectionKey(ItemStack stack)
+    {
+        ItemStack copy = stack.copy();
+        copy.setCount(1);
+        return new ItemType(copy, false, false);
+    }
+
+    /** Returns true if the stack is selected afterwards */
+    public boolean toggleSelected(ItemStack stack)
+    {
+        ItemType key = selectionKey(stack);
+        return this.selection.remove(key) == false && this.selection.add(key);
+    }
+
+    public boolean isSelected(ItemStack stack)
+    {
+        return this.selection.contains(selectionKey(stack));
+    }
+
+    public void addSelected(ItemStack stack)
+    {
+        if (stack.isEmpty() == false)
+        {
+            this.selection.add(selectionKey(stack));
+        }
+    }
+
+    public void clearSelection()
+    {
+        this.selection.clear();
+    }
+
+    public boolean hasSelection()
+    {
+        return this.selection.isEmpty() == false;
+    }
+
+    public static List<ItemStack> filter(List<ItemStack> all, String query)
+    {
+        String q = query.toLowerCase(Locale.ROOT);
+        List<ItemStack> result = new ArrayList<>();
+
+        for (ItemStack s : all)
+        {
+            if (q.isEmpty() || s.getDisplayName().toLowerCase(Locale.ROOT).contains(q))
+            {
+                result.add(s);
+            }
+        }
+
+        return result;
     }
 
     public void scan(World world, double x, double y, double z, int radius)
