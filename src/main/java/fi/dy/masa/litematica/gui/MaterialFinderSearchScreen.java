@@ -33,7 +33,8 @@ public class MaterialFinderSearchScreen extends BaseScreen
     protected final GenericButton nextButton;
     protected final GenericButton pageButton;
     protected final List<ItemStackWidget> slotWidgets = new ArrayList<>();
-    protected List<ItemStack> filtered;
+    // Set before the buttons, whose label suppliers read it during construction
+    protected List<ItemStack> filtered = MaterialFinder.filter(buildAllItems(), "");
     protected int page;
 
     public MaterialFinderSearchScreen()
@@ -48,8 +49,6 @@ public class MaterialFinderSearchScreen extends BaseScreen
         this.prevButton = GenericButton.create(20, () -> "<", () -> this.changePage(-1));
         this.nextButton = GenericButton.create(20, () -> ">", () -> this.changePage(1));
         this.pageButton = GenericButton.create(20, () -> (this.page + 1) + "/" + this.getPageCount(), () -> {});
-
-        this.filtered = MaterialFinder.filter(buildAllItems(), "");
 
         this.backgroundColor = 0xC0000000;
         this.renderBorder = true;
