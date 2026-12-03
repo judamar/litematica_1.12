@@ -39,6 +39,11 @@ in single player they read the world directly.
   floating text the ones that hold items the material list HUD still shows as missing
   (`(in shulker)` when they are inside a shulker box). Closing a container updates its marker.
   It is turned off on every world change.
+* **Material Finder search:** hotkey `openMaterialFinderSearch` (unbound by default) opens a screen
+  with every item. Type to filter, click items to select them (or **Hand** for the held item), then
+  **Search** marks the containers holding them, with a count per item. While something is selected it
+  replaces the HUD missing list; **Clear** goes back to the HUD. Opened containers highlight the
+  matching slots in green. The selection is cleared on every world change.
 
 ## Compiling
 * Clone the repository
