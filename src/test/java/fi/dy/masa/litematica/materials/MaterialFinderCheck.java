@@ -36,7 +36,15 @@ public class MaterialFinderCheck
         failed += runner.run("clearedSelectionFallsBackToHud", MaterialFinderCheck::clearedSelectionFallsBackToHud);
         failed += runner.run("filterIsCaseInsensitiveSubstring", MaterialFinderCheck::filterIsCaseInsensitiveSubstring);
         failed += runner.run("selectionKeyIgnoresNbtAndCount", MaterialFinderCheck::selectionKeyIgnoresNbtAndCount);
+        failed += runner.run("allItemsListContainsSubItems", MaterialFinderCheck::allItemsListContainsSubItems);
         return failed;
+    }
+
+    static void allItemsListContainsSubItems()
+    {
+        List<ItemStack> all = fi.dy.masa.litematica.gui.MaterialFinderSearchScreen.buildAllItems();
+        assert all.stream().anyMatch(s -> s.getItem() == Item.getItemFromBlock(Blocks.WOOL) && s.getMetadata() == 14) : "red wool";
+        assert all.stream().noneMatch(ItemStack::isEmpty);
     }
 
     static void manualSelectionOverridesHud()

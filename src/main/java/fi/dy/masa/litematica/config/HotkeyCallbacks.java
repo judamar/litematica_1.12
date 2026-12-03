@@ -40,6 +40,7 @@ public class HotkeyCallbacks
         Hotkeys.OPEN_LOAD_SCHEMATICS_SCREEN.getKeyBind().setCallback(hotkeyCallbackOpenGui);
         Hotkeys.OPEN_LOADED_SCHEMATICS_SCREEN.getKeyBind().setCallback(hotkeyCallbackOpenGui);
         Hotkeys.OPEN_MAIN_MENU.getKeyBind().setCallback(hotkeyCallbackOpenGui);
+        Hotkeys.OPEN_MATERIAL_FINDER_SEARCH.getKeyBind().setCallback(hotkeyCallbackOpenGui);
         Hotkeys.OPEN_MATERIAL_LIST_SCREEN.getKeyBind().setCallback(hotkeyCallbackOpenGui);
         Hotkeys.OPEN_PLACEMENT_GRID_SETTINGS.getKeyBind().setCallback(hotkeyCallbackOpenGui);
         Hotkeys.OPEN_PLACEMENT_SETTINGS_SCREEN.getKeyBind().setCallback(hotkeyCallbackOpenGui);

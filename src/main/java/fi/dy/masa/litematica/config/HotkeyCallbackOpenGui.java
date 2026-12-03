@@ -14,6 +14,7 @@ import fi.dy.masa.litematica.gui.AreaSelectionBrowserScreen;
 import fi.dy.masa.litematica.gui.ConfigScreen;
 import fi.dy.masa.litematica.gui.LoadedSchematicsListScreen;
 import fi.dy.masa.litematica.gui.MainMenuScreen;
+import fi.dy.masa.litematica.gui.MaterialFinderSearchScreen;
 import fi.dy.masa.litematica.gui.MaterialListScreen;
 import fi.dy.masa.litematica.gui.PlacementGridSettingsScreen;
 import fi.dy.masa.litematica.gui.RenderLayerEditScreen;
@@ -77,6 +78,10 @@ public class HotkeyCallbackOpenGui implements HotkeyCallback
         else if (key == Hotkeys.OPEN_LOADED_SCHEMATICS_SCREEN.getKeyBind())
         {
             BaseScreen.openScreen(new LoadedSchematicsListScreen());
+        }
+        else if (key == Hotkeys.OPEN_MATERIAL_FINDER_SEARCH.getKeyBind())
+        {
+            BaseScreen.openScreen(new MaterialFinderSearchScreen());
         }
         else if (key == Hotkeys.OPEN_MATERIAL_LIST_SCREEN.getKeyBind())
         {

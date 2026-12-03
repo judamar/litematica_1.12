@@ -30,6 +30,7 @@ public class Hotkeys
     public static final HotkeyConfig OPEN_LOAD_SCHEMATICS_SCREEN            = new HotkeyConfig("openLoadSchematicsScreen",          "");
     public static final HotkeyConfig OPEN_LOADED_SCHEMATICS_SCREEN          = new HotkeyConfig("openLoadedSchematicsListScreen",    "");
     public static final HotkeyConfig OPEN_MAIN_MENU                         = new HotkeyConfig("openMainMenuScreen",                "M", KeyBindSettings.INGAME_RELEASE_EXCLUSIVE);
+    public static final HotkeyConfig OPEN_MATERIAL_FINDER_SEARCH            = new HotkeyConfig("openMaterialFinderSearch",         "");
     public static final HotkeyConfig OPEN_MATERIAL_LIST_SCREEN              = new HotkeyConfig("openMaterialListScreen",            "M,L");
     public static final HotkeyConfig OPEN_PLACEMENT_GRID_SETTINGS           = new HotkeyConfig("openPlacementGridSettingsScreen",   "");
     public static final HotkeyConfig OPEN_PLACEMENT_SETTINGS_SCREEN         = new HotkeyConfig("openPlacementSettingsScreen",       "SUBTRACT");
@@ -100,6 +101,7 @@ public class Hotkeys
             OPEN_LOAD_SCHEMATICS_SCREEN,
             OPEN_LOADED_SCHEMATICS_SCREEN,
             OPEN_MAIN_MENU,
+            OPEN_MATERIAL_FINDER_SEARCH,
             OPEN_MATERIAL_LIST_SCREEN,
             OPEN_PLACEMENT_GRID_SETTINGS,
             OPEN_PLACEMENT_SETTINGS_SCREEN,
