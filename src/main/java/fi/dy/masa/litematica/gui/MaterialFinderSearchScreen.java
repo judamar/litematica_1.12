@@ -42,6 +42,7 @@ public class MaterialFinderSearchScreen extends BaseScreen
         this.searchField = new BaseTextFieldWidget(220, 16);
         this.searchField.setFocused(true);
         this.searchField.setListener(this::onSearchChanged);
+        this.searchField.setUpdateListenerAlways(true); // filter on every key, not only on Enter or focus loss
 
         this.handButton = GenericButton.create("litematica.button.material_finder_search.hand", this::addHeldItem);
         this.searchButton = GenericButton.create("litematica.button.material_finder_search.search", this::startSearch);
