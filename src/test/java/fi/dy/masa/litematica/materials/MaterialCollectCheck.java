@@ -1,9 +1,12 @@
 package fi.dy.masa.litematica.materials;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
@@ -32,6 +35,9 @@ public class MaterialCollectCheck
         failed += runner.run("renamedItemStays", MaterialCollectCheck::renamedItemStays);
         failed += runner.run("severalTypesInOneRun", MaterialCollectCheck::severalTypesInOneRun);
         failed += runner.run("smallStackSizesAreRespected", MaterialCollectCheck::smallStackSizesAreRespected);
+        failed += runner.run("changedLayersAreCountedOnceSettled", MaterialCollectCheck::changedLayersAreCountedOnceSettled);
+        failed += runner.run("currentCountsRepeatOnlyPerLayer", MaterialCollectCheck::currentCountsRepeatOnlyPerLayer);
+        failed += runner.run("uncountedLayersBlockCollecting", MaterialCollectCheck::uncountedLayersBlockCollecting);
         return failed;
     }
 
@@ -128,6 +134,58 @@ public class MaterialCollectCheck
         assert sim.slots[0].isEmpty() : sim.slots[0];
         assert sim.slots[1].getCount() == 12 : sim.slots[1];
         assert sim.slots[3].getCount() <= 16 && sim.slots[4].getCount() <= 16 : sim.slots[3] + " " + sim.slots[4];
+    }
+
+    static void changedLayersAreCountedOnceSettled()
+    {
+        MaterialCollector c = new MaterialCollector();
+        List<Object> layer5 = Arrays.asList("y", 5);
+        List<Object> layer6 = Arrays.asList("y", 6);
+        assert ticksUntilDue(c, layer5, false, true) == 10;
+
+        for (int i = 0; i < 5; ++i)
+        {
+            assert c.isCountDue(layer6, false, true) == false;
+        }
+
+        assert ticksUntilDue(c, layer5, false, true) == 10 : "another change restarts the delay";
+        assert ticksUntilDue(c, layer5, false, true) == 20 : "unloaded chunks are tried again every second";
+    }
+
+    static void currentCountsRepeatOnlyPerLayer()
+    {
+        List<Object> layer5 = Arrays.asList("y", 5);
+        MaterialCollector c = new MaterialCollector();
+        assert ticksUntilDue(c, layer5, true, false) == 10;
+        assert ticksUntilDue(c, layer5, true, false) == 200;
+        assert ticksUntilDue(new MaterialCollector(), layer5, true, true) == -1 : "Hide Available";
+        assert ticksUntilDue(new MaterialCollector(), Collections.emptyList(), true, false) == -1 : "Range: All";
+    }
+
+    static void uncountedLayersBlockCollecting()
+    {
+        int[] calls = { 0 };
+        BooleanSupplier unloaded = () -> { ++calls[0]; return false; };
+        assert MaterialCollector.mayCollect(true, false, unloaded) && calls[0] == 1 : "the last count is used far from the build";
+        assert MaterialCollector.mayCollect(false, false, unloaded) == false;
+        assert MaterialCollector.mayCollect(false, true, unloaded) == false && calls[0] == 3;
+        assert MaterialCollector.mayCollect(true, true, unloaded) && calls[0] == 3 : "Hide Available must not count again";
+        assert MaterialCollector.mayCollect(false, true, () -> true);
+        assert new MaterialListPlacement(ContainerItemCounterCheck.placement(), false).isCountedForCurrentLayers() == false;
+    }
+
+    /** The number of the first call that gave true, or -1 */
+    private static int ticksUntilDue(MaterialCollector c, List<Object> layers, boolean counted, boolean hideAvailable)
+    {
+        for (int i = 1; i <= 1000; ++i)
+        {
+            if (c.isCountDue(layers, counted, hideAvailable))
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private static ItemStack stone(int count)

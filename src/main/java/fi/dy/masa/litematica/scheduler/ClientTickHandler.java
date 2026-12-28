@@ -20,6 +20,7 @@ public class ClientTickHandler implements fi.dy.masa.malilib.event.ClientTickHan
         DataManager.getRenderLayerRange().followPlayerIfEnabled(mc.player);
         DataManager.getSchematicPlacementManager().processQueuedChunks();
         TaskScheduler.getInstanceClient().runTasks();
+        fi.dy.masa.litematica.materials.MaterialCollector.INSTANCE.onTick(mc);
         ServerContainerSync.INSTANCE.onTick(mc);
         ContainerContentsFetcher.INSTANCE.onTick(mc);
         fi.dy.masa.litematica.render.ContainerGhostItemRenderer.onClientTick(mc);
