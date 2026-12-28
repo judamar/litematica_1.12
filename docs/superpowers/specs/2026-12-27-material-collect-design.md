@@ -1,6 +1,6 @@
 # Material collect: take the missing materials out of opened containers — design
 
-Status: waiting for the user's approval. **[user]** = decided by the user, **[proposal]** = the author's call.
+Status: approved by the user on 2026-12-27. **[user]** = decided by the user, **[proposal]** = the author's call.
 
 ## Intent
 **[user]** While building layer by layer, the player opens chests and placed shulker boxes themselves and
