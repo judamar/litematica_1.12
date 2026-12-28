@@ -34,7 +34,18 @@ public abstract class MixinGuiContainer extends net.minecraft.client.gui.GuiScre
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void toggleGhostItems(int mouseX, int mouseY, int mouseButton, CallbackInfo ci)
     {
-        if (mouseButton == 0 && ContainerGhostItemRenderer.onMouseClicked((net.minecraft.client.gui.inventory.GuiContainer) (Object) this, mouseX, mouseY))
+        if (ContainerGhostItemRenderer.isBusy() ||
+            (mouseButton == 0 && ContainerGhostItemRenderer.onMouseClicked((net.minecraft.client.gui.inventory.GuiContainer) (Object) this, mouseX, mouseY)))
+        {
+            ci.cancel();
+        }
+    }
+
+    // The buttons are outside of the container, where releasing the mouse drops the stack on the cursor
+    @Inject(method = "mouseReleased", at = @At("HEAD"), cancellable = true)
+    private void keepCursorStack(int mouseX, int mouseY, int state, CallbackInfo ci)
+    {
+        if (ContainerGhostItemRenderer.isBusy())
         {
             ci.cancel();
         }

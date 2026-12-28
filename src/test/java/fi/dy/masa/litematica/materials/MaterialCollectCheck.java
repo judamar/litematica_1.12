@@ -36,6 +36,7 @@ public class MaterialCollectCheck
         failed += runner.run("renamedItemStays", MaterialCollectCheck::renamedItemStays);
         failed += runner.run("severalTypesInOneRun", MaterialCollectCheck::severalTypesInOneRun);
         failed += runner.run("smallStackSizesAreRespected", MaterialCollectCheck::smallStackSizesAreRespected);
+        failed += runner.run("stackedShulkerBoxesAreSplit", MaterialCollectCheck::stackedShulkerBoxesAreSplit);
         failed += runner.run("changedLayersAreCountedOnceSettled", MaterialCollectCheck::changedLayersAreCountedOnceSettled);
         failed += runner.run("currentCountsRepeatOnlyPerLayer", MaterialCollectCheck::currentCountsRepeatOnlyPerLayer);
         failed += runner.run("uncountedLayersBlockCollecting", MaterialCollectCheck::uncountedLayersBlockCollecting);
@@ -137,6 +138,15 @@ public class MaterialCollectCheck
         assert sim.slots[0].isEmpty() : sim.slots[0];
         assert sim.slots[1].getCount() == 12 : sim.slots[1];
         assert sim.slots[3].getCount() <= 16 && sim.slots[4].getCount() <= 16 : sim.slots[3] + " " + sim.slots[4];
+    }
+
+    /** Carpet servers can stack empty boxes, but the client can not add a box to a slot that has one */
+    static void stackedShulkerBoxesAreSplit()
+    {
+        ContainerFillCheck.Sim sim = collect(counts(new ItemStack(Blocks.WHITE_SHULKER_BOX, 3)),
+                                             new ItemStack(Blocks.WHITE_SHULKER_BOX, 5), E, E, E, E, E, E);
+        assert sim.slots[0].getCount() == 2 : sim.slots[0];
+        assert sim.slots[3].getCount() == 1 && sim.slots[4].getCount() == 1 && sim.slots[5].getCount() == 1;
     }
 
     static void changedLayersAreCountedOnceSettled()

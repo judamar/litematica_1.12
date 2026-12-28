@@ -337,6 +337,60 @@ public class ContainerGhostItemRenderer
         return clickQueue.isEmpty() == false || fillExpected.isEmpty() == false;
     }
 
+    /** While true, the player's own clicks would use or drop the stack that is being moved */
+    public static boolean isBusy()
+    {
+        return isClicking() || cursorCheckTicks > 0 || MaterialCollector.INSTANCE.isCollecting();
+    }
+
+    /** The server drops what is on the cursor when the container is closed, so it is put away first */
+    public static void onContainerClosing(Minecraft mc)
+    {
+        if (isBusy() == false || (mc.currentScreen instanceof GuiContainer) == false || mc.player.openContainer.windowId != fillWindowId)
+        {
+            return;
+        }
+
+        clickQueue.clear();
+        fillExpected.clear();
+
+        // More than one click if it only fits on several partial stacks
+        for (int i = 0; i < 64 && mc.player.inventory.getItemStack().isEmpty() == false; ++i)
+        {
+            int slot = returnSlot((GuiContainer) mc.currentScreen, mc.player.inventory.getItemStack());
+
+            if (slot == -1)
+            {
+                return;
+            }
+
+            mc.playerController.windowClick(fillWindowId, slot, 0, ClickType.PICKUP, mc.player);
+        }
+    }
+
+    /** A player slot, or a container slot if the inventory is full, or -1 */
+    private static int returnSlot(GuiContainer gui, ItemStack cursor)
+    {
+        int slot = ContainerFillPlanner.findReturnSlot(cursor, playerSlots(gui));
+
+        if (slot != -1)
+        {
+            return slot;
+        }
+
+        Map<Integer, ItemStack> container = new LinkedHashMap<>();
+
+        for (Slot s : gui.inventorySlots.inventorySlots)
+        {
+            if ((s.inventory instanceof InventoryPlayer) == false)
+            {
+                container.put(s.slotNumber, s.getStack());
+            }
+        }
+
+        return ContainerFillPlanner.findReturnSlot(cursor, container);
+    }
+
     /** Sends the planned clicks, a few per tick */
     public static void onClientTick(Minecraft mc)
     {
@@ -362,7 +416,7 @@ public class ContainerGhostItemRenderer
             // What stays on the cursor would drop when the container is closed. The server can also put it back there a bit later.
             if (cursor.isEmpty() == false)
             {
-                int slot = cursorCheckTicks-- > 0 ? ContainerFillPlanner.findReturnSlot(cursor, playerSlots(gui)) : -1;
+                int slot = cursorCheckTicks-- > 0 ? returnSlot(gui, cursor) : -1;
 
                 if (slot != -1)
                 {

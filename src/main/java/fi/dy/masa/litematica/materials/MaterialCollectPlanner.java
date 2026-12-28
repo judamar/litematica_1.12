@@ -57,7 +57,8 @@ public class MaterialCollectPlanner
 
             // Only the smaller part goes one by one
             // shortcut: up to 34 clicks for a split, pick up halves first if that is too slow
-            if (back <= take)
+            // Items can not be put back one by one on a stack over the limit, like stacked shulker boxes
+            if (back <= take && count <= stack.getMaxStackSize())
             {
                 for (int i = 0; i < back; ++i) { clicks.add(new int[] { slot, 1 }); }
                 for (int[] target : targets) { clicks.add(new int[] { target[0], 0 }); }
