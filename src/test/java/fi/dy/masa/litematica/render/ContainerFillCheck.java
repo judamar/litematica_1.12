@@ -16,7 +16,7 @@ public class ContainerFillCheck
     public interface Check { void run() throws Exception; }
     public interface Runner { int run(String name, Check check); }
 
-    private static final int CONTAINER_SIZE = 3;
+    public static final int CONTAINER_SIZE = 3;
 
     public static int run(Runner runner)
     {
@@ -28,19 +28,25 @@ public class ContainerFillCheck
     }
 
     /** Slots 0..CONTAINER_SIZE-1 are the container, the rest the player. Same PICKUP rules as Container#slotClick. */
-    private static class Sim
+    public static class Sim
     {
-        final ItemStack[] slots;
-        ItemStack cursor = ItemStack.EMPTY;
+        public final ItemStack[] slots;
+        public ItemStack cursor = ItemStack.EMPTY;
 
-        Sim(ItemStack[] slots)
+        public Sim(ItemStack[] slots)
         {
             this.slots = slots;
         }
 
-        void click(int slot, int button)
+        public void click(int slot, int button)
         {
             ItemStack s = this.slots[slot];
+
+            if (button == fi.dy.masa.litematica.materials.MaterialCollectPlanner.SHIFT_CLICK)
+            {
+                this.shiftClick(slot);
+                return;
+            }
 
             if (this.cursor.isEmpty())
             {
@@ -62,6 +68,37 @@ public class ContainerFillCheck
             {
                 this.slots[slot] = this.cursor;
                 this.cursor = s;
+            }
+        }
+
+        /** Like Container#mergeItemStack with reverseDirection, over the player slots */
+        private void shiftClick(int slot)
+        {
+            ItemStack s = this.slots[slot];
+
+            for (int i = this.slots.length - 1; i >= CONTAINER_SIZE && s.isEmpty() == false; --i)
+            {
+                ItemStack target = this.slots[i];
+
+                if (target.isEmpty() == false && same(target, s))
+                {
+                    int n = Math.min(s.getCount(), target.getMaxStackSize() - target.getCount());
+                    target.grow(n);
+                    s.shrink(n);
+                }
+            }
+
+            for (int i = this.slots.length - 1; i >= CONTAINER_SIZE && s.isEmpty() == false; --i)
+            {
+                if (this.slots[i].isEmpty())
+                {
+                    this.slots[i] = s.splitStack(s.getMaxStackSize());
+                }
+            }
+
+            if (s.isEmpty())
+            {
+                this.slots[slot] = ItemStack.EMPTY;
             }
         }
 
