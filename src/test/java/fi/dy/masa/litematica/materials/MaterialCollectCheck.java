@@ -11,6 +11,7 @@ import net.minecraft.init.Blocks;
 import net.minecraft.init.Items;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.data.ItemType;
 import fi.dy.masa.litematica.render.ContainerFillCheck;
 
@@ -38,6 +39,8 @@ public class MaterialCollectCheck
         failed += runner.run("changedLayersAreCountedOnceSettled", MaterialCollectCheck::changedLayersAreCountedOnceSettled);
         failed += runner.run("currentCountsRepeatOnlyPerLayer", MaterialCollectCheck::currentCountsRepeatOnlyPerLayer);
         failed += runner.run("uncountedLayersBlockCollecting", MaterialCollectCheck::uncountedLayersBlockCollecting);
+        failed += runner.run("summaryNamesThreeItems", MaterialCollectCheck::summaryNamesThreeItems);
+        failed += runner.run("differenceIsWhatWasCollected", MaterialCollectCheck::differenceIsWhatWasCollected);
         return failed;
     }
 
@@ -186,6 +189,28 @@ public class MaterialCollectCheck
         }
 
         return -1;
+    }
+
+    static void summaryNamesThreeItems()
+    {
+        ItemStack stone = new ItemStack(Blocks.STONE, 64);
+        ItemStack glass = new ItemStack(Blocks.GLASS, 12);
+        assert MaterialCollectPlanner.summary(counts(glass, stone)).equals("64 " + name(stone) + ", 12 " + name(glass));
+
+        String s = MaterialCollectPlanner.summary(counts(stone, glass, new ItemStack(Items.STICK, 5), new ItemStack(Blocks.DIRT, 3), new ItemStack(Items.SIGN, 1)));
+        assert s.endsWith("5 " + name(new ItemStack(Items.STICK)) + " " + StringUtils.translate("litematica.label.material_finder.more", 2)) : s;
+    }
+
+    static void differenceIsWhatWasCollected()
+    {
+        Map<ItemType, Long> before = counts(new ItemStack(Blocks.STONE, 64), new ItemStack(Blocks.GLASS, 12), new ItemStack(Items.STICK, 5));
+        Map<ItemType, Long> after = counts(new ItemStack(Blocks.GLASS, 12), new ItemStack(Items.STICK, 2));
+        assert MaterialCollectPlanner.difference(before, after).equals(counts(new ItemStack(Blocks.STONE, 64), new ItemStack(Items.STICK, 3)));
+    }
+
+    private static String name(ItemStack stack)
+    {
+        return stack.getDisplayName();
     }
 
     private static ItemStack stone(int count)

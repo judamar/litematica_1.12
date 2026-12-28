@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.item.ItemStack;
+import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.data.ItemType;
 
 /** Plans the clicks that move missing materials from a container to the player */
@@ -97,6 +98,39 @@ public class MaterialCollectPlanner
         }
 
         return left;
+    }
+
+    public static Map<ItemType, Long> difference(Map<ItemType, Long> before, Map<ItemType, Long> after)
+    {
+        Map<ItemType, Long> result = new LinkedHashMap<>();
+
+        for (Map.Entry<ItemType, Long> entry : before.entrySet())
+        {
+            long value = entry.getValue() - after.getOrDefault(entry.getKey(), 0L);
+
+            if (value > 0)
+            {
+                result.put(entry.getKey(), value);
+            }
+        }
+
+        return result;
+    }
+
+    /** The three highest counts with their names, then how many more there are */
+    public static String summary(Map<ItemType, Long> counts)
+    {
+        List<Map.Entry<ItemType, Long>> entries = new ArrayList<>(counts.entrySet());
+        entries.sort((a, b) -> Long.compare(b.getValue(), a.getValue()));
+        List<String> parts = new ArrayList<>();
+
+        for (Map.Entry<ItemType, Long> entry : entries.subList(0, Math.min(3, entries.size())))
+        {
+            parts.add(entry.getValue() + " " + entry.getKey().getStack().getDisplayName());
+        }
+
+        String result = String.join(", ", parts);
+        return entries.size() > 3 ? result + " " + StringUtils.translate("litematica.label.material_finder.more", entries.size() - 3) : result;
     }
 
     /** {slot, amount} in the player inventory, partial stacks before empty slots */

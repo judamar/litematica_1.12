@@ -22,6 +22,7 @@ public abstract class MixinGuiContainer extends net.minecraft.client.gui.GuiScre
 
         ContainerGhostItemRenderer.renderFinderHighlights((net.minecraft.client.gui.inventory.GuiContainer) (Object) this);
         ContainerGhostItemRenderer.render((net.minecraft.client.gui.inventory.GuiContainer) (Object) this, mouseX, mouseY);
+        ContainerGhostItemRenderer.renderCollectButton((net.minecraft.client.gui.inventory.GuiContainer) (Object) this);
     }
 
     @Inject(method = "drawScreen", at = @At("RETURN"))

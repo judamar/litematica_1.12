@@ -35,6 +35,7 @@ public class Configs
     public static class Generic
     {
         public static final HotkeyedBooleanConfig EASY_PLACE_MODE                   = new HotkeyedBooleanConfig("easyPlaceMode", false, "");
+        public static final HotkeyedBooleanConfig MATERIAL_AUTO_COLLECT             = new HotkeyedBooleanConfig("materialAutoCollect", false, "");
         public static final HotkeyedBooleanConfig PICK_BLOCK_AUTO                   = new HotkeyedBooleanConfig("pickBlockAuto", false ,"");
         public static final HotkeyedBooleanConfig PICK_BLOCK_ENABLED                = new HotkeyedBooleanConfig("pickBlock", true, "");
         public static final HotkeyedBooleanConfig PLACEMENT_RESTRICTION             = new HotkeyedBooleanConfig("placementRestriction", false, "");
@@ -89,6 +90,7 @@ public class Configs
                 FIX_RAIL_ROTATION,
                 GENERATE_LOWERCASE_NAMES,
                 LOAD_ENTIRE_SCHEMATICS,
+                MATERIAL_AUTO_COLLECT,
                 MATERIAL_LIST_IGNORE_BLOCK_STATE,
                 MATERIALS_FROM_CONTAINER,
                 PASTE_REPLACE_BEHAVIOR,
@@ -113,6 +115,7 @@ public class Configs
 
         public static final ImmutableList<HotkeyedBooleanConfig> HOTKEYS = ImmutableList.of(
                 EASY_PLACE_MODE,
+                MATERIAL_AUTO_COLLECT,
                 PICK_BLOCK_AUTO,
                 PICK_BLOCK_ENABLED,
                 PLACEMENT_RESTRICTION,

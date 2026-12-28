@@ -37,6 +37,7 @@ public class ClientWorldChangeHandler implements fi.dy.masa.malilib.event.Client
         MaterialFinder.INSTANCE.clearSelection();
         // A saved true value must not stay on without a scan; the callback clears again, which is harmless
         Configs.InfoOverlays.MATERIAL_FINDER.setBooleanValue(false);
+        Configs.Generic.MATERIAL_AUTO_COLLECT.setBooleanValue(false);
 
         if (worldAfter != null)
         {
