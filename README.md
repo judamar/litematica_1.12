@@ -44,6 +44,12 @@ in single player they read the world directly.
   **Search** marks the containers holding them, with a count per item. While something is selected it
   replaces the HUD missing list; **Clear** goes back to the HUD. Opened containers highlight the
   matching slots in green. The selection is cleared on every world change.
+* **Material Collect:** hotkey/config `materialAutoCollect` (Generic, unbound by default). While on, every
+  chest or shulker box you open gives you exactly what the open material list still misses, minus what you
+  carry; the **Collect** button above the container does the same once. With *Range: Render Layers* only the
+  rendered layers count. Renamed items and filled shulker boxes are left alone. The list counts again by
+  itself while its chunks are loaded; far from the build the last count is used, and after a layer change you
+  have to go near the build once. Works on any server. It is turned off on every world change.
 
 ## Compiling
 * Clone the repository

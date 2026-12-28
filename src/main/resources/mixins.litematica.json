@@ -15,6 +15,7 @@
 		"MixinBlockRail",
 		"MixinChunk",
 		"MixinChunkProviderClient",
+		"MixinEntityPlayerSP",
 		"MixinEntityRenderer",
 		"MixinGuiContainer",
 		"MixinGuiEditSign",

@@ -4,6 +4,7 @@ import java.util.Collection;
 import net.minecraft.block.state.IBlockState;
 import net.minecraft.init.Blocks;
 import net.minecraft.util.math.BlockPos;
+import net.minecraft.util.math.ChunkPos;
 import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.materials.IMaterialList;
@@ -47,6 +48,31 @@ public class TaskCountBlocksPlacement extends TaskCountBlocksMaterialList
     public boolean canExecute()
     {
         return super.canExecute() && this.worldSchematic != null;
+    }
+
+    /**
+     * Counts in this tick, if all the chunks are ready, and ends the task in either case
+     * @return true if the material list got the new counts
+     */
+    public boolean countNow()
+    {
+        boolean ready = this.canExecute();
+
+        for (ChunkPos pos : this.requiredChunks)
+        {
+            // The schematic blocks of a chunk that is not placed yet would still read as air
+            ready = ready && this.canProcessChunk(pos) &&
+                    DataManager.getSchematicPlacementManager().hasPendingRebuildFor(pos) == false;
+        }
+
+        if (ready)
+        {
+            this.execute();
+        }
+
+        this.stop();
+
+        return this.finished;
     }
 
     @Override
