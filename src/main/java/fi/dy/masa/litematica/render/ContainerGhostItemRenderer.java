@@ -51,6 +51,10 @@ public class ContainerGhostItemRenderer
     private static TreeMap<Integer, ItemStack> lastExpected = new TreeMap<>();
     private static final ArrayDeque<int[]> clickQueue = new ArrayDeque<>();
     private static int fillWindowId;
+    /** What is left to fill, empty while not filling */
+    private static TreeMap<Integer, ItemStack> fillExpected = new TreeMap<>();
+    private static int fillStacksLeft;
+    private static int cursorCheckTicks;
     private static boolean buttonVisible;
     private static ItemStack hoveredGhost = ItemStack.EMPTY;
     private static final int DIFFERENT_FILL = 0x80FF0000;
@@ -253,13 +257,51 @@ public class ContainerGhostItemRenderer
     {
         Minecraft mc = Minecraft.getMinecraft();
 
-        if (mc.player.inventory.getItemStack().isEmpty() == false || clickQueue.isEmpty() == false ||
+        if (mc.player.inventory.getItemStack().isEmpty() == false || isClicking() ||
             MaterialCollector.INSTANCE.isCollecting())
         {
             return;
         }
 
+        fillWindowId = gui.inventorySlots.windowId;
+        fillExpected = new TreeMap<>(lastExpected);
+        // Every stack either completes a container slot or uses up a player slot
+        fillStacksLeft = lastExpected.size() + 36;
+    }
+
+    /** Plans from the real contents every time, because hoppers or a rejected click can change them during the fill */
+    private static void fillNext(GuiContainer gui)
+    {
         List<ItemStack> container = new ArrayList<>();
+
+        for (Slot slot : gui.inventorySlots.inventorySlots)
+        {
+            if ((slot.inventory instanceof InventoryPlayer) == false)
+            {
+                while (container.size() <= slot.slotNumber)
+                {
+                    container.add(ItemStack.EMPTY);
+                }
+
+                container.set(slot.slotNumber, slot.getStack());
+            }
+        }
+
+        List<int[]> clicks = fillStacksLeft-- > 0 ? ContainerFillPlanner.planNext(fillExpected, container, playerSlots(gui)) : new ArrayList<>();
+
+        if (clicks.isEmpty())
+        {
+            fillExpected.clear();
+            return;
+        }
+
+        // Do not go back to earlier slots, a hopper that moves its items on would never be full
+        fillExpected.headMap(clicks.get(1)[0]).clear();
+        queueClicks(gui, clicks);
+    }
+
+    private static Map<Integer, ItemStack> playerSlots(GuiContainer gui)
+    {
         Map<Integer, ItemStack> main = new LinkedHashMap<>();
         Map<Integer, ItemStack> hotbar = new LinkedHashMap<>();
         // The player slots come last in these containers, the main inventory first and the hotbar as the final 9
@@ -276,21 +318,12 @@ public class ContainerGhostItemRenderer
         {
             if (slot.inventory instanceof InventoryPlayer)
             {
-                (playerSeen++ < playerSlotCount - 9 ? main : hotbar).put(slot.slotNumber, slot.getStack().copy());
-            }
-            else
-            {
-                while (container.size() <= slot.slotNumber)
-                {
-                    container.add(ItemStack.EMPTY);
-                }
-
-                container.set(slot.slotNumber, slot.getStack().copy());
+                (playerSeen++ < playerSlotCount - 9 ? main : hotbar).put(slot.slotNumber, slot.getStack());
             }
         }
 
         main.putAll(hotbar);
-        queueClicks(gui, ContainerFillPlanner.planClicks(lastExpected, container, main));
+        return main;
     }
 
     public static void queueClicks(GuiContainer gui, List<int[]> clicks)
@@ -301,13 +334,13 @@ public class ContainerGhostItemRenderer
 
     public static boolean isClicking()
     {
-        return clickQueue.isEmpty() == false;
+        return clickQueue.isEmpty() == false || fillExpected.isEmpty() == false;
     }
 
-    /** Sends the planned fill clicks, a few per tick */
+    /** Sends the planned clicks, a few per tick */
     public static void onClientTick(Minecraft mc)
     {
-        if (clickQueue.isEmpty())
+        if (isClicking() == false && cursorCheckTicks <= 0)
         {
             return;
         }
@@ -315,8 +348,45 @@ public class ContainerGhostItemRenderer
         if ((mc.currentScreen instanceof GuiContainer) == false || mc.player == null || mc.player.openContainer.windowId != fillWindowId)
         {
             clickQueue.clear();
+            fillExpected.clear();
+            cursorCheckTicks = 0;
             return;
         }
+
+        GuiContainer gui = (GuiContainer) mc.currentScreen;
+
+        if (clickQueue.isEmpty())
+        {
+            ItemStack cursor = mc.player.inventory.getItemStack();
+
+            // What stays on the cursor would drop when the container is closed. The server can also put it back there a bit later.
+            if (cursor.isEmpty() == false)
+            {
+                int slot = cursorCheckTicks-- > 0 ? ContainerFillPlanner.findReturnSlot(cursor, playerSlots(gui)) : -1;
+
+                if (slot != -1)
+                {
+                    mc.playerController.windowClick(fillWindowId, slot, 0, ClickType.PICKUP, mc.player);
+                }
+                else
+                {
+                    fillExpected.clear();
+                }
+
+                return;
+            }
+
+            --cursorCheckTicks;
+
+            if (fillExpected.isEmpty() == false)
+            {
+                fillNext(gui);
+            }
+
+            return;
+        }
+
+        cursorCheckTicks = 10;
 
         for (int i = 0; i < 2 && clickQueue.isEmpty() == false; ++i)
         {

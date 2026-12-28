@@ -7,21 +7,19 @@ import java.util.TreeMap;
 import net.minecraft.item.ItemStack;
 import fi.dy.masa.malilib.util.data.ItemType;
 
-/** Plans the PICKUP clicks that fill the missing and partial slots of a container from the player's inventory */
+/** Plans the PICKUP clicks that fill the missing and partial slots of a container from the player's inventory, one stack at a time */
 public class ContainerFillPlanner
 {
     /**
      * @param expected the wanted stacks by container slot number
      * @param containerSlots the real container stacks, the list index is the slot number
      * @param playerSlots the player stacks by slot number, in the order they should be used
-     * @return {slotNumber, mouseButton} pairs, mouseButton 0 or 1
+     * @return {slotNumber, mouseButton} pairs for one player stack, mouseButton 0 or 1. The second one clicks the container slot.
      */
-    public static List<int[]> planClicks(TreeMap<Integer, ItemStack> expected, List<ItemStack> containerSlots,
+    public static List<int[]> planNext(TreeMap<Integer, ItemStack> expected, List<ItemStack> containerSlots,
                                          Map<Integer, ItemStack> playerSlots)
     {
         List<int[]> clicks = new ArrayList<>();
-        Map<Integer, Integer> sourceCounts = new java.util.LinkedHashMap<>();
-        playerSlots.forEach((slot, stack) -> sourceCounts.put(slot, stack.isEmpty() ? 0 : stack.getCount()));
 
         for (Map.Entry<Integer, ItemStack> entry : expected.entrySet())
         {
@@ -34,19 +32,20 @@ public class ContainerFillPlanner
                 continue;
             }
 
-            int need = wanted.getCount() - (real.isEmpty() ? 0 : real.getCount());
+            // Schematics can hold bigger stacks than clicking can make, like 64 shulker boxes
+            int need = Math.min(wanted.getCount(), wanted.getMaxStackSize()) - (real.isEmpty() ? 0 : real.getCount());
             ItemType type = new ItemType(wanted, false, true);
 
             for (Map.Entry<Integer, ItemStack> source : playerSlots.entrySet())
             {
-                int have = sourceCounts.get(source.getKey());
+                int have = source.getValue().getCount();
 
                 if (need <= 0)
                 {
                     break;
                 }
 
-                if (have <= 0 || new ItemType(source.getValue(), false, true).equals(type) == false)
+                if (source.getValue().isEmpty() || new ItemType(source.getValue(), false, true).equals(type) == false)
                 {
                     continue;
                 }
@@ -69,11 +68,33 @@ public class ContainerFillPlanner
                     clicks.add(new int[] { source.getKey(), 0 });
                 }
 
-                sourceCounts.put(source.getKey(), have - take);
-                need -= take;
+                return clicks;
             }
         }
 
         return clicks;
+    }
+
+    /** @return the player slot that can take items from the cursor, partial stacks before empty slots, or -1 */
+    public static int findReturnSlot(ItemStack cursor, Map<Integer, ItemStack> playerSlots)
+    {
+        ItemType type = new ItemType(cursor, false, true);
+        int empty = -1;
+
+        for (Map.Entry<Integer, ItemStack> entry : playerSlots.entrySet())
+        {
+            ItemStack stack = entry.getValue();
+
+            if (stack.isEmpty())
+            {
+                empty = empty == -1 ? entry.getKey() : empty;
+            }
+            else if (stack.getCount() < stack.getMaxStackSize() && new ItemType(stack, false, true).equals(type))
+            {
+                return entry.getKey();
+            }
+        }
+
+        return empty;
     }
 }

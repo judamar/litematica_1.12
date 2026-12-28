@@ -24,6 +24,8 @@ public class ContainerFillCheck
         failed += runner.run("fillReachesTargetAndLeavesWrongSlots", ContainerFillCheck::fillReachesTargetAndLeavesWrongSlots);
         failed += runner.run("insufficientItemsFillPartially", ContainerFillCheck::insufficientItemsFillPartially);
         failed += runner.run("partialSlotIsNeverOverfilled", ContainerFillCheck::partialSlotIsNeverOverfilled);
+        failed += runner.run("overstackedSchematicStacksLeaveNothingOnTheCursor", ContainerFillCheck::overstackedSchematicStacksLeaveNothingOnTheCursor);
+        failed += runner.run("cursorLeftoversReturnToThePlayer", ContainerFillCheck::cursorLeftoversReturnToThePlayer);
         return failed;
     }
 
@@ -123,26 +125,37 @@ public class ContainerFillCheck
     private static Sim fill(TreeMap<Integer, ItemStack> expected, ItemStack... slots)
     {
         Sim sim = new Sim(slots);
-        List<ItemStack> container = new ArrayList<>();
-        Map<Integer, ItemStack> player = new LinkedHashMap<>();
 
-        for (int i = 0; i < slots.length; ++i)
+        for (int run = 0; run < 20; ++run)
         {
-            (i < CONTAINER_SIZE ? container : new ArrayList<ItemStack>()).add(slots[i].copy());
+            List<ItemStack> container = new ArrayList<>();
+            Map<Integer, ItemStack> player = new LinkedHashMap<>();
 
-            if (i >= CONTAINER_SIZE)
+            for (int i = 0; i < slots.length; ++i)
             {
-                player.put(i, slots[i].copy());
+                if (i < CONTAINER_SIZE)
+                {
+                    container.add(sim.slots[i]);
+                }
+                else
+                {
+                    player.put(i, sim.slots[i]);
+                }
             }
+
+            List<int[]> clicks = ContainerFillPlanner.planNext(expected, container, player);
+
+            if (clicks.isEmpty())
+            {
+                return sim;
+            }
+
+            assert clicks.get(1)[0] < CONTAINER_SIZE : "the second click names the filled slot";
+            clicks.forEach(click -> sim.click(click[0], click[1]));
+            assert sim.cursor.isEmpty() : "cursor must end empty: " + sim.cursor;
         }
 
-        for (int[] click : ContainerFillPlanner.planClicks(expected, container, player))
-        {
-            sim.click(click[0], click[1]);
-        }
-
-        assert sim.cursor.isEmpty() : "cursor must end empty: " + sim.cursor;
-        return sim;
+        throw new AssertionError("the fill does not end");
     }
 
     private static TreeMap<Integer, ItemStack> expected(Object... slotAndStack)
@@ -188,5 +201,33 @@ public class ContainerFillCheck
 
         assert sim.slots[0].getCount() == 10 : sim.slots[0];
         assert sim.slots[3].getCount() == 62 : sim.slots[3];
+    }
+
+    static void cursorLeftoversReturnToThePlayer()
+    {
+        ItemStack blocker = new ItemStack(Blocks.BARRIER, 3).setStackDisplayName("Blocker");
+        Map<Integer, ItemStack> player = new LinkedHashMap<>();
+        player.put(3, new ItemStack(Blocks.BARRIER, 5));
+        assert ContainerFillPlanner.findReturnSlot(blocker, player) == -1 : "a plain barrier would be swapped";
+        player.put(4, ItemStack.EMPTY);
+        assert ContainerFillPlanner.findReturnSlot(blocker, player) == 4;
+        player.put(5, blocker.copy());
+        assert ContainerFillPlanner.findReturnSlot(blocker, player) == 5;
+        player.get(5).setCount(64);
+        assert ContainerFillPlanner.findReturnSlot(blocker, player) == 4 : "full stacks have no room";
+    }
+
+    /** Schematics can hold stacks of 64 shulker boxes, which can not be made by clicking */
+    static void overstackedSchematicStacksLeaveNothingOnTheCursor()
+    {
+        ItemStack box = new ItemStack(Blocks.WHITE_SHULKER_BOX);
+        ItemStack boxes = new ItemStack(Blocks.WHITE_SHULKER_BOX, 64);
+        Sim sim = fill(expected(0, boxes, 1, new ItemStack(Items.STICK, 5)),
+                       ItemStack.EMPTY, ItemStack.EMPTY, ItemStack.EMPTY,
+                       box.copy(), box.copy(), box.copy(), new ItemStack(Items.STICK, 64));
+
+        assert sim.slots[0].getCount() == 1 : sim.slots[0];
+        assert sim.slots[1].getItem() == Items.STICK && sim.slots[1].getCount() == 5 : sim.slots[1];
+        assert sim.count(box.getItem()) == 3 : sim.count(box.getItem());
     }
 }
